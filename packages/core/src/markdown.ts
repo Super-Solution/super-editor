@@ -2,7 +2,7 @@
 // Copyright 2026 SUPER SOLUTION LABS INC
 import { escapeHeadingText, escapeInline, escapeLineStarts, inlineToPlain, normalizeRuns, plainRuns, runs as parseRuns, runsToMarkdown } from './inline.js';
 import { getOutline, type OutlineItem } from './query.js';
-import { runsOf } from './text.js';
+import { collapseLineBreaks, runsOf } from './text.js';
 import type { Block, BlockContent, BlockInput, ChartSpec, InlineRun, ResearchDocument } from './types.js';
 import { safeUrl } from './validation.js';
 
@@ -13,7 +13,7 @@ function tree(document: ResearchDocument): Tree {
   for (const block of document.blocks) { const siblings = children.get(block.parentId); if (siblings) siblings.push(block); else children.set(block.parentId, [block]); }
   return { document, children, numbers: new Map(document.citations.map((citation, index) => [citation.id, index + 1])) };
 }
-const line = (text: string): string => text.replace(/\s*\r?\n\s*/g, ' ').trim();
+const line = (text: string): string => collapseLineBreaks(text).trim();
 /** Block-level citations that are not already marked inline inside the same block. */
 function blockSources(block: Block): string[] { const inline = new Set(runsOf(block.content)?.map(run => run.citationId)); return block.citationIds.filter(id => !inline.has(id)); }
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -167,7 +167,38 @@ export type FromMarkdownOptions = {
   citationMarkers?: boolean | readonly string[];
 };
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/;
-const HEADING = /^ {0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
+// `^ {0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$` as one regex backtracks quadratically on a line with a long run of whitespace
+// (20,000 spaces cost two seconds). `headingParts` does the same in one pass; the regex stays only for lines holding a line
+// terminator the one pass does not model, and only while they are short.
+const HEADING_SLOW = /^ {0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
+const HEADING_SLOW_MAX = 2000;
+const HEADING_ODD_TERMINATOR = /[\r\u2028\u2029]/;
+const HEADING_OPEN = /^ {0,3}(#{1,6})(?=\s|$)/;
+const isSpace = (c: string): boolean => /\s/.test(c);
+
+/** The hashes and the text of an ATX heading line, or null when the line is not one. */
+export function headingParts(line: string): { hashes: string; text: string | undefined } | null {
+  if (HEADING_ODD_TERMINATOR.test(line)) {
+    if (line.length > HEADING_SLOW_MAX) return null;
+    const m = HEADING_SLOW.exec(line);
+    return m ? { hashes: m[1]!, text: m[2] } : null;
+  }
+  const open = HEADING_OPEN.exec(line);
+  if (!open) return null;
+  let from = open[0].length;
+  if (from === line.length) return { hashes: open[1]!, text: undefined };
+  while (from < line.length && isSpace(line[from]!)) from += 1;
+  // The text ends before trailing whitespace and, when the hashes are set off by whitespace, before those closing hashes.
+  let end = line.length;
+  while (end > from && isSpace(line[end - 1]!)) end -= 1;
+  let hashes = end;
+  while (hashes > from && line[hashes - 1] === '#') hashes -= 1;
+  if (hashes < end && hashes > from && isSpace(line[hashes - 1]!)) {
+    end = hashes;
+    while (end > from && isSpace(line[end - 1]!)) end -= 1;
+  }
+  return { hashes: open[1]!, text: line.slice(from, end) };
+}
 const BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
@@ -215,8 +246,8 @@ export function fromMarkdown(markdown: string, options: FromMarkdownOptions): Bl
       while (index < lines.length && !new RegExp(`^ {0,3}${marker[0] === '`' ? '`' : '~'}{${marker.length},}\\s*$`).test(lines[index]!)) body.push(lines[index++]!);
       index++; emit({ type: 'code', language: /^[A-Za-z0-9+#._-]*$/.test(fenced[2]!) ? fenced[2]!.slice(0, 40) : '', text: body.join('\n') }); continue;
     }
-    const heading = HEADING.exec(text);
-    if (heading) { emit({ type: 'heading', level: Math.min(3, heading[1]!.length) as 1 | 2 | 3, text: inlineToPlain(heading[2] ?? '') }); index++; continue; }
+    const heading = headingParts(text);
+    if (heading) { emit({ type: 'heading', level: Math.min(3, heading.hashes.length) as 1 | 2 | 3, text: inlineToPlain(heading.text ?? '') }); index++; continue; }
     const rule = BREAK.exec(text);
     if (rule) { emit({ type: rule[1] === '*' ? 'pageBreak' : 'divider' }); index++; continue; }
     if (/^\s*\[\[?toc\]\]?\s*$/i.test(text)) { emit({ type: 'toc' }); index++; continue; }

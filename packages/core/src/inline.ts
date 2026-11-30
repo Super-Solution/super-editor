@@ -163,7 +163,11 @@ export function runsToMarkdown(input: readonly InlineRun[]): string {
   let out = '';
   for (const run of normalizeRuns(input)) {
     if (run.text !== '') {
-      const lead = /^\s*/u.exec(run.text)![0], trail = run.text.length > lead.length ? /\s*$/u.exec(run.text)![0] : '';
+      const lead = /^\s*/u.exec(run.text)![0];
+      // Not `/\s*$/`: on a long run of whitespace inside the text that backtracks quadratically.
+      let trailStart = run.text.length;
+      while (trailStart > lead.length && /\s/u.test(run.text[trailStart - 1]!)) trailStart -= 1;
+      const trail = run.text.slice(trailStart);
       const core = run.text.slice(lead.length, run.text.length - trail.length);
       let inner = run.code ? codeSpan(core) : escapeInline(core).replace(/\n/g, '  \n');
       if (core) {

@@ -901,14 +901,53 @@ _JS_WS = "\t\n\x0b\x0c\r \xa0  -     　﻿"
 _TITLE = re.compile(rf"^[{_JS_WS}]*#[{_JS_WS}]+([^\n]+?)[{_JS_WS}]*#*[{_JS_WS}]*$", re.M)
 
 
+_TITLE_SLOW_MAX = 2000
+
+
 def _leading_title(markdown: str) -> str | None:
     first = next((ln for ln in markdown.split("\n") if js_trim(ln) != ""), "")
-    for terminator in ("\r", " ", " "):
-        first = first.replace(terminator, "\n")
-    match = _TITLE.search(first)
-    if match is None or not match.group(1):
+    body = first[:-1] if first.endswith("\r") else first
+    if any(t in body for t in ("\r", "\u2028", "\u2029")):
+        # `.` stops at a line terminator, so a terminator inside decides what matches. Rare, and bounded: the regex
+        # backtracks cubically on a long run of whitespace.
+        if len(first) > _TITLE_SLOW_MAX:
+            return None
+        for terminator in ("\r", "\u2028", "\u2029"):
+            first = first.replace(terminator, "\n")
+        match = _TITLE.search(first)
+        if match is None or not match.group(1):
+            return None
+        return _utf16_prefix(match.group(1), limit("title"))
+    # One pass, the same as the regex above on a line without line terminators: whitespace, one "#", whitespace, the
+    # text (shortest, at least one character), whitespace, closing hashes, whitespace.
+    n = len(body)
+    i = 0
+    while i < n and body[i] in JS_SPACE:
+        i += 1
+    if i >= n or body[i] != "#":
         return None
-    return _utf16_prefix(match.group(1), limit("title"))
+    i += 1
+    start = i
+    while start < n and body[start] in JS_SPACE:
+        start += 1
+    if start == i:
+        return None
+    end = n
+    while end > start and body[end - 1] in JS_SPACE:
+        end -= 1
+    while end > start and body[end - 1] == "#":
+        end -= 1
+    while end > start and body[end - 1] in JS_SPACE:
+        end -= 1
+    if end > start:
+        title = body[start:end]
+    elif start < n:
+        title = body[start]  # only whitespace and hashes follow: the text still takes one character
+    elif start - i >= 2:
+        title = body[start - 1]  # only whitespace follows the marker: the last of it is the title
+    else:
+        return None
+    return _utf16_prefix(title, limit("title"))
 
 
 def _import_markdown(c: _Ctx) -> Record:

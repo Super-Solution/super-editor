@@ -12,7 +12,7 @@ import { transactionSchema } from './schemas.js';
 import { createReportService, type ReportService } from './service.js';
 import { isPromiseLike, openSnapshot, type AsyncReportService } from './store.js';
 import { stats, type DocumentStats } from './stats.js';
-import { clipText, replaceInContent } from './text.js';
+import { clipText, collapseLineBreaks, headingTitle, replaceInContent } from './text.js';
 import { TEMPLATE_KINDS, createTemplate, listTemplates, templateTitle, type TemplateInfo, type TemplateKind } from './templates.js';
 import type { Actor, Block, BlockContent, BlockInput, BlockType, ChartSpec, EditorIssue, EditorWarning, Operation, ResearchDocument, Transaction } from './types.js';
 import { LIMITS, validateTransaction } from './validation.js';
@@ -262,9 +262,9 @@ function rewriteText(block: Block, value: string, plain: boolean): BlockContent 
     case 'paragraph': return { type: 'paragraph', runs: inline() };
     case 'quote': return { ...content, runs: inline() };
     case 'callout': return { ...content, runs: inline() };
-    case 'heading': return { ...content, text: value.replace(/\s*\n\s*/g, ' ').trim() };
+    case 'heading': return { ...content, text: collapseLineBreaks(value).trim() };
     case 'code': return { ...content, text: value };
-    case 'section': case 'toggle': return { ...content, title: value.replace(/\s*\n\s*/g, ' ').trim() };
+    case 'section': case 'toggle': return { ...content, title: collapseLineBreaks(value).trim() };
     case 'list': {
       const items = value.split('\n').map(line => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, '').trim()).filter(line => line.length > 0);
       if (items.length === 0) return reject('validation', 'A list needs at least one non-empty line.', 'Use delete_blocks to remove the list.', { path: 'input.text', blockId: block.id });
@@ -649,8 +649,8 @@ const importMarkdownAction = define({
     const blocks = markdownBlocks(ctx, markdown, has(ctx, 'parentId') ? ctx.input.parentId as string | null : null, str(ctx, 'idPrefix'));
     const operations: Operation[] = [];
     if (bool(ctx, 'setTitle') === true) {
-      const heading = /^\s*#\s+(.+?)\s*#*\s*$/m.exec(markdown.split('\n').find(line => line.trim() !== '') ?? '');
-      if (heading?.[1]) operations.push({ type: 'setTitle', title: clipText(heading[1], LIMITS.title) });
+      const title = headingTitle(markdown.split('\n').find(line => line.trim() !== '') ?? '');
+      if (title) operations.push({ type: 'setTitle', title: clipText(title, LIMITS.title) });
     }
     if (replace) {
       const roots = ctx.doc.blocks.filter(block => block.parentId === null);
