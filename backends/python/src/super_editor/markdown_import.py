@@ -9,6 +9,7 @@ expressions with backtracking; they are matched by hand here (see the comments f
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, NamedTuple
 
 from .inline import JS_SPACE, inline_to_plain, js_ltrim, js_rtrim, js_trim, normalize_runs, parse_inline, plain_runs
@@ -382,7 +383,7 @@ def _is_digit(ch: str) -> bool:
 
 
 class _Importer:
-    def __init__(self, prefix: str, parent_id: str | None, citation_markers: bool) -> None:
+    def __init__(self, prefix: str, parent_id: str | None, citation_markers: bool | Sequence[str]) -> None:
         self.prefix = prefix
         self.parent: str | None = parent_id or None
         self.citation_markers = citation_markers
@@ -400,11 +401,16 @@ class _Importer:
 
     def inline(self, text: str) -> list[dict[str, Any]]:
         parsed = parse_inline(text)
-        if not self.citation_markers:
-            parsed = normalize_runs(
-                [{"text": "[^" + r["citationId"] + "]"} if "citationId" in r and r["text"] == "" else r for r in parsed]
-            )
-        return parsed
+        markers = self.citation_markers
+        if markers is True:
+            return parsed
+        known = set() if markers is False else set(markers)
+        return normalize_runs(
+            [
+                {"text": "[^" + r["citationId"] + "]"} if "citationId" in r and r["text"] == "" and r["citationId"] not in known else r
+                for r in parsed
+            ]
+        )
 
     def quote(self, inner: list[str]) -> None:
         name = _alert_name(inner[0]) if inner else None
@@ -596,10 +602,11 @@ class _Importer:
 
 
 def from_markdown(
-    markdown: str, *, id_prefix: str, parent_id: str | None = None, citation_markers: bool = True
+    markdown: str, *, id_prefix: str, parent_id: str | None = None, citation_markers: bool | Sequence[str] = True
 ) -> list[Block]:
     """Convert block-level markdown to blocks. Block IDs are ``<id_prefix>-1``, ``<id_prefix>-2``, ... in document
-    order; every block gets ``parent_id`` as its parent. With ``citation_markers=False`` ``[^id]`` stays text.
+    order; every block gets ``parent_id`` as its parent. With ``citation_markers=False`` ``[^id]`` stays text; a list of
+    citation ids reads only those as markers and keeps any other ``[^id]`` as text.
     Raises ``ValueError`` when the ID prefix is not usable."""
     if not _valid_prefix(id_prefix):
         raise ValueError(_PREFIX_ERROR)

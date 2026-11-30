@@ -324,6 +324,16 @@ func normalizeBlock(entry any) record {
 	return record{"id": get(o, "id"), "parentId": parent, "content": get(o, "content"), "citationIds": ids}
 }
 
+// citationIDs are the ids of the citations the document has: the only [^id] markers an imported markdown file may keep.
+func citationIDs(doc record) []string {
+	list, _ := doc["citations"].([]any)
+	out := make([]string, 0, len(list))
+	for _, c := range list {
+		out = append(out, recStr(asRecord(c), "id"))
+	}
+	return out
+}
+
 func reservedIDs(doc record) map[string]bool {
 	out := map[string]bool{}
 	for _, id := range stringsOf(doc["retiredBlockIds"]) {
@@ -360,7 +370,7 @@ func markdownBlocks(c *ctx, markdown string, parentID any, idPrefix string, hasP
 				prefix += "x" + strconv.Itoa(attempt)
 			}
 		}
-		blocks, err := render.FromMarkdown(markdown, render.FromMarkdownOptions{IDPrefix: prefix, ParentID: parent})
+		blocks, err := render.FromMarkdown(markdown, render.FromMarkdownOptions{IDPrefix: prefix, ParentID: parent, OnlyCitations: true, CitationIDs: citationIDs(c.doc)})
 		if err != nil {
 			panic(err)
 		}

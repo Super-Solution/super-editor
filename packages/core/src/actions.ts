@@ -243,7 +243,7 @@ function markdownBlocks(ctx: Ctx, markdown: string, parentId: string | null, idP
   const reserved = reservedIds(ctx.doc);
   for (let attempt = 0; attempt < 50; attempt++) {
     const prefix = idPrefix ?? `i${ctx.doc.revision + 1}${attempt ? `x${attempt}` : ''}`;
-    const blocks = fromMarkdown(markdown, { idPrefix: prefix, parentId });
+    const blocks = fromMarkdown(markdown, { idPrefix: prefix, parentId, citationMarkers: ctx.doc.citations.map(citation => citation.id) });
     if (blocks.length === 0) reject('validation', 'The markdown contains no blocks.', 'Provide at least one paragraph, heading, list or table.', { path: 'input.markdown' });
     const clash = blocks.find(block => reserved.has(block.id));
     if (!clash) return blocks;

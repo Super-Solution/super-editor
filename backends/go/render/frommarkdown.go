@@ -18,6 +18,10 @@ type FromMarkdownOptions struct {
 	ParentID string
 	// NoCitationMarkers keeps [^id] as text instead of reading it as an inline citation marker.
 	NoCitationMarkers bool
+	// OnlyCitations reads [^id] as a marker only when id is in CitationIDs (the citations the document has) and keeps any
+	// other [^id] as text, so a file with footnotes that are not citations of this document still imports.
+	OnlyCitations bool
+	CitationIDs   []string
 }
 
 // The line-level patterns of the reference are regular expressions with backtracking; they are matched by hand here.
@@ -409,11 +413,15 @@ func FromMarkdown(markdown string, o FromMarkdownOptions) ([]record, error) {
 	emit := func(content record) {
 		result = append(result, record{"id": fmt.Sprintf("%s-%d", o.IDPrefix, len(result)+1), "parentId": parent, "content": content, "citationIds": []any{}})
 	}
+	known := map[string]bool{}
+	for _, id := range o.CitationIDs {
+		known[id] = true
+	}
 	inline := func(text string) []any {
 		parsed := ParseInline(text)
-		if o.NoCitationMarkers {
+		if o.NoCitationMarkers || o.OnlyCitations {
 			for i, r := range parsed {
-				if r.HasCitation && r.Text == "" {
+				if r.HasCitation && r.Text == "" && (o.NoCitationMarkers || !known[r.CitationID]) {
 					parsed[i] = Run{Text: "[^" + r.CitationID + "]"}
 				}
 			}

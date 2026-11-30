@@ -159,8 +159,12 @@ export type FromMarkdownOptions = {
   idPrefix: string;
   /** Container (section or toggle) that receives every block. Default: the top level. */
   parentId?: string | null;
-  /** Read `[^id]` as an inline citation marker (the citation must exist when you apply the blocks). Default true; false keeps the text. */
-  citationMarkers?: boolean;
+  /**
+   * Read `[^id]` as an inline citation marker (the citation must exist when you apply the blocks). Default true; false keeps the text.
+   * A list of citation ids reads only those as markers and keeps any other `[^id]` as text, so a file with footnotes that are not
+   * citations of this document imports instead of being refused whole.
+   */
+  citationMarkers?: boolean | readonly string[];
 };
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/;
 const HEADING = /^ {0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
@@ -196,7 +200,10 @@ export function fromMarkdown(markdown: string, options: FromMarkdownOptions): Bl
   const emit = (content: BlockContent): void => { result.push({ id: `${options.idPrefix}-${result.length + 1}`, parentId, content, citationIds: [] }); };
   const inline = (text: string) => {
     const parsed = parseRuns(text);
-    return options.citationMarkers === false ? normalizeRuns(parsed.map(run => run.citationId !== undefined && run.text === '' ? { text: `[^${run.citationId}]` } : run)) : parsed;
+    const markers = options.citationMarkers;
+    if (markers === false) return normalizeRuns(parsed.map(run => run.citationId !== undefined && run.text === '' ? { text: `[^${run.citationId}]` } : run));
+    if (Array.isArray(markers)) { const known = new Set<string>(markers); return normalizeRuns(parsed.map(run => run.citationId !== undefined && run.text === '' && !known.has(run.citationId) ? { text: `[^${run.citationId}]` } : run)); }
+    return parsed;
   };
   let index = 0;
   while (index < lines.length) {
