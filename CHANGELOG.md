@@ -2,9 +2,9 @@
 
 All notable changes to the ten `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
-## Unreleased
+## 0.9.0
 
-A minor change in the next release: new exports only; nothing existing changes. Document format unchanged (`schemaVersion: 1`).
+A minor release: new exports only; nothing existing changes. Document format unchanged (`schemaVersion: 1`).
 
 ### Word import
 
