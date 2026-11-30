@@ -10,7 +10,7 @@ Folders group packages by role, so another UI framework or language is one more 
 
 ```
 packages/core, ui, cli      headless model, DOM renderer, command line
-packages/formats/           export and import formats: opc (zip/OOXML package), docx (Word export)
+packages/formats/           export and import formats: opc (zip/OOXML package), docx (Word export and import)
 packages/bindings/          one folder per UI framework: react, element (web component)
 packages/integrations/      chat-plugin (super-chat)
 backends/typescript/        api, mcp (AGPL servers)
@@ -56,7 +56,7 @@ Open the localhost URL printed by Vite. The React demo is a small workspace buil
 | --- | --- |
 | `@supersolutions/super-editor-core` | JSON schema v1, runtime validation, immutable snapshots, atomic typed operations, revisions and session history |
 | `@supersolutions/super-editor-opc` | ZIP and Open Packaging Conventions reader and writer (no dependencies); the container for Word, Excel and PowerPoint files |
-| `@supersolutions/super-editor-docx` | Word (`.docx`) exporter that reports everything it cannot carry; works in the browser and Node |
+| `@supersolutions/super-editor-docx` | Word (`.docx`) exporter and importer that report everything they cannot carry; works in the browser and Node |
 | `@supersolutions/super-editor-ui` | DOM rendering and controls, block/chart renderer registry, CSS tokens, safe embed policy |
 | `@supersolutions/super-editor-react` | React subscription hook and composable report view/editor |
 | `@supersolutions/super-editor-element` | `<super-editor>` web component: view or edit a document in any framework |
@@ -102,4 +102,4 @@ else console.log(result.issues);
 
 Each batch commits all operations or none. Stable block IDs and expected block versions allow precise incremental updates. Stale transactions reject by default; explicitly opted-in safe rebasing applies only to updates of unchanged blocks. A conflicting human edit is retained. Re-read the affected block and submit a new proposal for review.
 
-Undo/redo and transaction retry records are bounded session state. JSON exports include the validated document and reserved block IDs; they do not include persisted audit/undo history. HTTP/MCP are adapters for host applications, not authenticated hosted services or a full MCP session implementation. Word export exists (`-docx`, with tracked changes from a proposal) and says what it cannot carry, but this slice does not implement Word import, layout-faithful Word output, comments or suggestions in the document, CRDT/OT collaboration, multi-user presence, pagination fidelity, or persistent collaborative storage.
+Undo/redo and transaction retry records are bounded session state. JSON exports include the validated document and reserved block IDs; they do not include persisted audit/undo history. HTTP/MCP are adapters for host applications, not authenticated hosted services or a full MCP session implementation. Word export exists (`-docx`, with tracked changes from a proposal) and Word import exists (`-docx`, comments and tracked changes come back beside the document); both say what they cannot carry, but this slice does not implement layout-faithful Word output, comments or suggestions in the document, CRDT/OT collaboration, multi-user presence, pagination fidelity, or persistent collaborative storage.

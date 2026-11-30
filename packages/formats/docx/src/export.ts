@@ -27,10 +27,10 @@ export const DOCX_FIDELITY: FidelityTable = {
 type Dimensions = { width: number; height: number; landscape: boolean; top: number; right: number; bottom: number; left: number };
 const PAPER = { A4: { width: 11906, height: 16838 }, letter: { width: 12240, height: 15840 } } as const;
 const twips = (mm: number): number => Math.round(mm * 56.6929);
-const TONES: Record<CalloutTone, { color: string; fill: string }> = {
+export const TONES: Record<CalloutTone, { color: string; fill: string }> = {
   info: { color: '0969DA', fill: 'EAF3FE' }, success: { color: '1A7F37', fill: 'E6F6EA' }, warning: { color: '9A6700', fill: 'FFF6D6' }, danger: { color: 'CF222E', fill: 'FFE9EA' }, note: { color: '8250DF', fill: 'F1EAFD' },
 };
-const HIGHLIGHTS = { yellow: 'FFF3A3', green: 'CDEFD6', blue: 'CDE7FF', pink: 'FFD6EB', gray: 'DDE1E6' } as const;
+export const HIGHLIGHTS = { yellow: 'FFF3A3', green: 'CDEFD6', blue: 'CDE7FF', pink: 'FFD6EB', gray: 'DDE1E6' } as const;
 const percent = (value: number): string => `${value > 0 ? '+' : ''}${value}%`;
 
 export type RunProps = { style?: string; bold?: boolean; italic?: boolean | 'off'; strike?: boolean; underline?: boolean; code?: boolean; fill?: string; superscript?: boolean; color?: string; size?: number };
