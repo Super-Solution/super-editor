@@ -994,3 +994,16 @@ test('Enter on a selected block that has no text to edit says so; a chart opens 
   interaction.shortcuts.handleKeyDown(key('Enter'));
   assert.equal(interaction.getState().editing?.blockId, 'p');
 });
+
+test('a block whose id is an Object.prototype member can be edited, and is not taken for a conflict', () => {
+  for (const id of ['constructor', 'toString', 'hasOwnProperty']) {
+    const { editor, interaction, conflicts } = harness([b.paragraph(id, 'one')], { commitDelayMs: 1_000 });
+    assert.equal(Object.hasOwn(interaction.getState().conflicts, id), false);
+    interaction.edit.start(id);
+    interaction.edit.input(id, 'main', [{ text: 'two' }]);
+    assert.deepEqual(interaction.edit.draftContent(id), { type: 'paragraph', runs: [{ text: 'two' }] }, `draft of ${id}`);
+    assert.equal(conflicts.length, 0);
+    interaction.edit.flush(id);
+    assert.equal(text(editor, id), 'two', `${id} is saved`);
+  }
+});

@@ -29,6 +29,8 @@ export function createDrafts(deps: DraftDeps) {
   let committing = false;
   const same = (a: BlockContent, b: BlockContent): boolean => JSON.stringify(a) === JSON.stringify(b);
   const block = (id: string) => deps.editor.getSnapshot().blocks.find((entry) => entry.id === id);
+  // Block ids are free text: "constructor" is a block id, not the conflicts object's own member.
+  const hasConflict = (id: string): boolean => Object.hasOwn(conflicts, id);
   const publishConflicts = (next: Record<string, ConflictInfo>): void => { conflicts = next; deps.onConflictsChanged(Object.freeze({ ...next })); };
   const setConflict = (id: string, info: ConflictInfo): void => { publishConflicts({ ...conflicts, [id]: info }); };
   const clearConflict = (id: string): void => { if (!(id in conflicts)) return; const { [id]: _removed, ...rest } = conflicts; publishConflicts(rest); };
@@ -49,7 +51,7 @@ export function createDrafts(deps: DraftDeps) {
       }
       if (current.version === draft.baseVersion) continue;
       if (!draft.dirty) { drafts.delete(id); clearConflict(id); continue; }
-      if (conflicts[id]) { setConflict(id, { ...conflicts[id]!, theirs: current.content }); continue; }
+      if (hasConflict(id)) { setConflict(id, { ...conflicts[id]!, theirs: current.content }); continue; }
       stop(draft);
       const info: ConflictInfo = { command: 'draft', blockId: id, message: 'This block was changed elsewhere while you were typing. Choose which version to keep.', issues: [], mine: draft.content, theirs: current.content };
       setConflict(id, info); deps.onConflict(info); deps.onFeedback({ kind: 'conflict', message: info.message, blockIds: [id] });
@@ -61,7 +63,7 @@ export function createDrafts(deps: DraftDeps) {
     const draft = drafts.get(id);
     if (!draft) return null;
     stop(draft);
-    if (conflicts[id]) return null;
+    if (hasConflict(id)) return null;
     const current = block(id);
     if (!current) { drafts.delete(id); return null; }
     if (!draft.dirty || (draft.baseVersion === current.version && same(draft.content, current.content))) { drafts.delete(id); return null; }
@@ -88,7 +90,7 @@ export function createDrafts(deps: DraftDeps) {
   }
   function schedule(id: string): void {
     const draft = drafts.get(id);
-    if (!draft || conflicts[id]) return;
+    if (!draft || hasConflict(id)) return;
     if (deps.delayMs <= 0) flush(id);
     else draft.timer = setTimeout(() => { draft.timer = null; flush(id); }, deps.delayMs);
   }
@@ -100,7 +102,7 @@ export function createDrafts(deps: DraftDeps) {
     contentOf(id: string): BlockContent | undefined { return drafts.get(id)?.content ?? block(id)?.content; },
     /** The version an update of this block must be guarded with. */
     versionOf(id: string): number | undefined { return drafts.get(id)?.baseVersion ?? block(id)?.version; },
-    conflictOf: (id: string): ConflictInfo | undefined => conflicts[id],
+    conflictOf: (id: string): ConflictInfo | undefined => (hasConflict(id) ? conflicts[id] : undefined),
     /** Applies `produce` to the visible content and schedules a commit. Returns false when the block no longer exists. */
     edit(id: string, produce: (content: BlockContent) => BlockContent): boolean {
       const outcome = mutate(id, produce);
