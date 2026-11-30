@@ -2,6 +2,14 @@
 
 All notable changes to the ten `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## Unreleased
+
+### Fixed
+
+- **The Python server (`python -m super_editor.server`) answers a request with `Transfer-Encoding: chunked`.** The `wsgiref` server it runs on hands the raw socket to the application, so the handler waited for an end of the body that only came when the client gave up: the request hung (and held a thread) while the Go and TypeScript servers answered. The runner now reads the chunked body itself, up to the request limit plus one byte (so an oversized one is a 413, as with a Content-Length), and presents it with a Content-Length. A WSGI server of your own (gunicorn, uWSGI) was never affected: it decodes chunked bodies before the application runs. `tests/test_server_chunked.py`.
+
+Found by sending the same 54 hostile requests (odd methods, paths and encodings, bad JSON, 1 MiB boundary, wrong content types, prototype-named actions) to the TypeScript, Go and Python servers: apart from this hang they agree on status and error code. Accepted: Python's standard library turns `//document` into `/document`; and an empty POST body is `A request body is required.` in Python where TypeScript and Go say `The request body is not valid JSON.` (both 400, code `validation`).
+
 ## 0.9.0
 
 A minor release: new exports only; nothing existing changes. Document format unchanged (`schemaVersion: 1`).
