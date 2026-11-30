@@ -2,6 +2,19 @@
 
 All notable changes to the ten `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## Unreleased
+
+A minor change in the next release: new exports only; nothing existing changes. Document format unchanged (`schemaVersion: 1`).
+
+### Word import
+
+- **`importDocx(bytes, options)` and `docxImporter` in `-docx`.** Reads `.docx`, `.docm`, `.dotx` and `.dotm` as a new document: headings (by style, built-in English names, or outline level), paragraphs and runs, lists with Word's own numbering computed (Chinese counting 第一條 / （一） / 一、, letters, Roman, circled digits, legal style, start overrides and continued lists), tables (header row, alignment, merged cells), hyperlinks and link fields, footnotes and endnotes, text boxes, fields, tables of contents, quotes, code, callouts and dividers as the exporter writes them, pictures, and A4 or letter pages. Comments (with replies and resolution) and tracked changes come back beside the document as `comments` and `changes`; `changes: "accept"` (default) or `"reject"` chooses which text the document holds.
+- **Nothing is dropped without a warning.** Twenty-three `docx-…` warning codes (`DOCX_IMPORT_LOSSES`) cover what the document cannot hold, each with a hint, a count and the first block ids. Bad data is an issue, never a throw: not a zip, an old `.doc`, an Excel or PowerPoint file, a DOCTYPE, malformed XML, a zip bomb, a relationship that leaves the package, or a document over a model limit.
+- **Pictures** are kept only through the host's `storeImage(picture)` callback, which returns an https address; the package never fetches or uploads. Without it each picture is a placeholder line and a warning.
+- **`-opc` can now read.** `parseXml` (no DTD or entity expansion, no recursion, limits, UTF-8 and UTF-16 with a byte order mark, errors with line and column), `decodeXml` and `openPackage` (parts, content types, relationships with resolved targets, Strict namespaces).
+- **Tests and docs.** `tests/docx-import.test.ts` and `tests/opc-read.test.ts`; fixtures written by python-docx (`scripts/make-docx-fixtures.py`: a Taiwan lease and a court judgment in Chinese) and a LibreOffice re-save; round trip with the exporter; hostile files. `docs/FORMATS.md` lists every code and the limits.
+- **Not verified:** files from Microsoft Word itself (no copy was available). The Go and Python servers do not get the importer, as with the exporters.
+
 ## 0.8.0
 
 A minor release: new optional fields, actions and exports; nothing existing changes (a transport that is not given the new action lists behaves as before). Document format unchanged (`schemaVersion: 1`).

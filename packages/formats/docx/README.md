@@ -1,6 +1,6 @@
 # @supersolutions/super-editor-docx
 
-Exports a Super Editor document as a Word file (`.docx`: Office Open XML for Word 2013 and later; also opens in LibreOffice and Google Docs). Works in browsers and Node.js 22+, no native code. Depends on `@supersolutions/super-editor-core` (the contract and the document type) and `@supersolutions/super-editor-opc` (the package writer).
+Exports a Super Editor document as a Word file, and imports a Word file as a new document (see [Import](#import-importdocx)) (`.docx`: Office Open XML for Word 2013 and later; also opens in LibreOffice and Google Docs). Works in browsers and Node.js 22+, no native code. Depends on `@supersolutions/super-editor-core` (the contract and the document type) and `@supersolutions/super-editor-opc` (the package writer).
 
 ```ts
 import { createFormatRegistry } from '@supersolutions/super-editor-core';
@@ -45,6 +45,17 @@ const result2 = await exportDocxRedline({ before, after, actor });              
 
 The file is the new document with the differences as Word tracked changes: inserted and deleted blocks, a new title, new or removed sources, and text blocks (paragraphs, headings, sections, quotes, callouts, toggles) changed **word by word**. Accepting all gives the new document and rejecting all gives the old one (tested by resolving the XML both ways). Other changed blocks (tables, lists, charts) are shown as the old block deleted and the new one inserted (`redline-block-replaced`); moves and page-format changes are not tracked (warnings). `REDLINE_LIMITS` lists these warnings. Extra options: `changeAuthor` (default: the proposal's actor), `changeDate` (default: the review time, or the new document's `updatedAt`), `trackChanges` (default true: Word keeps tracking later edits). A stale or invalid proposal returns the review's issues. See [docs/FORMATS.md](../../../docs/FORMATS.md#tracked-changes-word-redline).
 
+## Import: `importDocx`
+
+```ts
+import { importDocx } from '@supersolutions/super-editor-docx';
+
+const result = await importDocx(bytes, { id: 'contract-1', title: 'Contract', storeImage: async picture => await upload(picture.bytes, picture.mime) /* an https address */ });
+if (result.ok) { result.document; result.warnings; result.comments; result.changes; } else result.issues;
+```
+
+Reads `.docx`, `.docm`, `.dotx` and `.dotm` into a new document (headings, paragraphs and runs, lists with Word's numbering, tables, pictures, hyperlinks, footnotes) and **reports everything the document cannot hold** as warnings (`docx-…` codes, listed in `DOCX_IMPORT_LOSSES` and in [docs/FORMATS.md](../../../docs/FORMATS.md#word-import-importdocx)). Comments and tracked changes come back beside the document (`comments`, `changes`); `changes: 'accept'` (default) or `'reject'` chooses which text the document holds. Pictures are kept only if `storeImage` returns an https address for them; the package never uploads or fetches. Chinese legal numbering (第一條, （一）, 一、) is computed and written into the text. A bad file (not a zip, an old `.doc`, a DOCTYPE, malformed XML, a zip bomb) is refused as `issues` with hints, never thrown. Also registered as `docxImporter`.
+
 ## Options
 
 | Option | Default | Meaning |
@@ -66,7 +77,6 @@ Unknown option names are refused, with the list of valid ones.
 
 - **No comments**, and plain `exportDocx` writes no tracked changes: the document has no revision history. Use the redline below to show what a proposal or a newer version changes.
 - **Pictures only from bytes you provide** (`resolveImage`); charts are never drawn (their data table is written). SVG, WebP and other types stay links. Images in a redline stay links.
-- **No import.** There is no `.docx` importer yet.
 - **Not verified in Microsoft Word.** (This includes how Word draws the tracked changes; LibreOffice reads and shows them.) The output is checked for well-formed XML, a complete package, Word's schema element order, and opens in python-docx and LibreOffice. Open an export in Word before relying on it.
 - Page numbers in a table of contents, live fields other than the page number, and Word styles beyond the built-in set are out of scope.
 
