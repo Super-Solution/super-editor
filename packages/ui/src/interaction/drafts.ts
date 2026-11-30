@@ -33,7 +33,7 @@ export function createDrafts(deps: DraftDeps) {
   const hasConflict = (id: string): boolean => Object.hasOwn(conflicts, id);
   const publishConflicts = (next: Record<string, ConflictInfo>): void => { conflicts = next; deps.onConflictsChanged(Object.freeze({ ...next })); };
   const setConflict = (id: string, info: ConflictInfo): void => { publishConflicts({ ...conflicts, [id]: info }); };
-  const clearConflict = (id: string): void => { if (!(id in conflicts)) return; const { [id]: _removed, ...rest } = conflicts; publishConflicts(rest); };
+  const clearConflict = (id: string): void => { if (!hasConflict(id)) return; const { [id]: _removed, ...rest } = conflicts; publishConflicts(rest); };
   const stop = (draft: Draft): void => { if (draft.timer !== null) { clearTimeout(draft.timer); draft.timer = null; } };
 
   /** Reconciles drafts with the document: unchanged blocks are fine, changed ones refresh (clean draft) or conflict (dirty draft). */

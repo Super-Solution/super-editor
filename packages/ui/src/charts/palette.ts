@@ -112,7 +112,7 @@ function oklabToRgb(lightness: number, a: number, b: number): [number, number, n
 export function parseColor(value: string | null | undefined): string | null {
   const text = (value ?? '').trim().toLowerCase();
   if (!text) return null;
-  if (text in KEYWORDS) return KEYWORDS[text]!;
+  if (Object.hasOwn(KEYWORDS, text)) return KEYWORDS[text]!;
   const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(text);
   if (hex) {
     const digits = hex[1]!;
