@@ -33,10 +33,10 @@ Undo/redo is session-only and not available from the CLI. This command does not 
 Examples:
   super-editor new report.json --id aapl-q3 --template equity --subject AAPL
   super-editor outline report.json
-  super-editor find report.json --type paragraph --text revenue --json
-  super-editor update-text report.json aapl-q3-summary-thesis@1 --text "Revenue grew **12%**."
-  super-editor insert report.json --markdown notes.md --after aapl-q3-summary
-  super-editor chart report.json --spec chart.json --parent aapl-q3-performance
+  super-editor find report.json --type paragraph --text thesis --json
+  super-editor update-text report.json equity-summary-thesis@1 --text "Revenue grew **12%**."
+  super-editor insert report.json --markdown notes.md --after equity-summary
+  super-editor chart report.json --spec chart.json --parent equity-performance
   super-editor export report.json --format html --out report.html
 
 Exit codes: 0 success, 1 I/O failure, 2 invalid input, 3 revision or version conflict, 4 block or citation not found.

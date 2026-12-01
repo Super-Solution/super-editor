@@ -6,11 +6,11 @@ Local JSON research-report CLI over the shared Core validation and transaction e
 npx --package @supersolutions/super-editor-cli super-editor help
 super-editor new report.json --id aapl-q3 --template equity --subject AAPL
 super-editor outline report.json
-super-editor find report.json --type paragraph --text revenue
-super-editor update-text report.json aapl-q3-summary-thesis@1 --text "Revenue grew **12%**."
-super-editor insert report.json --markdown notes.md --after aapl-q3-summary
-super-editor chart report.json --spec chart.json --parent aapl-q3-performance
-super-editor cite report.json --title "Annual report" --url https://example.com/10k --block aapl-q3-summary-thesis@2 --marker
+super-editor find report.json --type paragraph --text thesis
+super-editor update-text report.json equity-summary-thesis@1 --text "Revenue grew **12%**."
+super-editor insert report.json --markdown notes.md --after equity-summary
+super-editor chart report.json --spec chart.json --parent equity-performance
+super-editor cite report.json --title "Annual report" --url https://example.com/10k --block equity-summary-thesis@2 --marker
 super-editor export report.json --format html --out report.html
 ```
 

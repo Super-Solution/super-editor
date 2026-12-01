@@ -479,3 +479,17 @@ test('a file that is not valid UTF-8 is refused, never read with replacement cha
     await cleanup(directory);
   }
 });
+
+test('the block ids the README and the help text use in their examples exist in the document `new` creates', async () => {
+  const { directory, file } = await scratch();
+  try {
+    assert.equal((await run(['new', file, '--id', 'aapl-q3', '--template', 'equity', '--subject', 'AAPL'])).code, 0);
+    const ids = new Set((await document(file)).blocks.map(entry => entry.id));
+    const readme = await readFile(new URL('../packages/cli/README.md', import.meta.url), 'utf8');
+    const named = [...(readme + CLI_HELP).matchAll(/(?:--after|--parent|--block|update-text report\.json)\s+([a-z][a-z0-9-]*)(?:@\d+)?/g)].map(match => match[1]!);
+    assert.ok(named.length >= 4, 'the examples name blocks');
+    for (const id of named) assert.ok(ids.has(id), `${id} is not a block of the equity template`);
+  } finally {
+    await cleanup(directory);
+  }
+});
