@@ -472,3 +472,11 @@ test('an unpaired surrogate is refused with an explicit error, never replaced, w
   assert.equal(JSON.stringify(current.getSnapshot().blocks.map(block => block.id)), '["p2"]');
   assert.equal(current.getSnapshot().revision, before.revision + 1, 'only the valid insert was committed');
 });
+
+test('a code run of only whitespace survives a Markdown round trip instead of leaving an empty ``', () => {
+  for (const text of [' ', '  ', '\t']) {
+    const markdown = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: [{ text: 'a' }, { text, code: true }, { text: 'b' }] }, citationIds: [] }]).getSnapshot(), { title: false });
+    assert.ok(!markdown.includes('``'), JSON.stringify(markdown));
+    assert.deepEqual(fromMarkdown(markdown, { idPrefix: 'x' })[0]?.content, { type: 'paragraph', runs: [{ text: 'a' }, { text, code: true }, { text: 'b' }] });
+  }
+});

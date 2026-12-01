@@ -169,13 +169,15 @@ export function runsToMarkdown(input: readonly InlineRun[]): string {
       while (trailStart > lead.length && /\s/u.test(run.text[trailStart - 1]!)) trailStart -= 1;
       const trail = run.text.slice(trailStart);
       const core = run.text.slice(lead.length, run.text.length - trail.length);
+      // A code run of only whitespace keeps it inside the backticks; moved outside, it would leave an empty `` that reads back as text.
+      if (run.code && core === '' && !run.text.includes('\n')) { out += `\`${run.text}\``; if (run.citationId !== undefined) out += `[^${run.citationId}]`; continue; }
       let inner = run.code ? codeSpan(core) : escapeInline(core).replace(/\n/g, '  \n');
       if (core) {
         if (run.strike) inner = `~~${inner}~~`;
         if (run.bold && run.italic) inner = `***${inner}***`; else if (run.bold) inner = `**${inner}**`; else if (run.italic) inner = `*${inner}*`;
         if (run.href) inner = `[${inner}](${run.href.replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
       }
-      out += lead.replace(/\n/g, '  \n') + inner + trail.replace(/\n/g, '  \n');
+      out += lead.replace(/\n/g, '  \n') + (core === '' ? '' : inner) + trail.replace(/\n/g, '  \n');
     }
     if (run.citationId !== undefined) out += `[^${run.citationId}]`;
   }

@@ -733,6 +733,14 @@ func RunsToMarkdown(input []Run) string {
 			} else {
 				lead = r.Text
 			}
+			// A code run of only whitespace keeps it inside the backticks; moved outside, it would leave an empty `` that reads back as text.
+			if r.Code && core == "" && !strings.Contains(r.Text, "\n") {
+				out.WriteString("`" + r.Text + "`")
+				if r.HasCitation {
+					out.WriteString("[^" + r.CitationID + "]")
+				}
+				continue
+			}
 			var inner string
 			if r.Code {
 				inner = codeSpan(core)
@@ -754,6 +762,9 @@ func RunsToMarkdown(input []Run) string {
 				if r.Href != "" {
 					inner = "[" + inner + "](" + parens(r.Href) + ")"
 				}
+			}
+			if core == "" {
+				inner = ""
 			}
 			out.WriteString(hardBreaks(lead) + inner + hardBreaks(trail))
 		}

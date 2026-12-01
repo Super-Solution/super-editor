@@ -480,6 +480,13 @@ def runs_to_markdown(runs: list[Run]) -> str:
                 lead, trail = text[: len(text) - len(js_ltrim(text))], text[len(js_rtrim(text)) :]
             else:
                 lead, trail = text, ""
+            # A code run of only whitespace keeps it inside the backticks.
+            # Moved outside, it would leave an empty `` that reads back as text.
+            if run.get("code") and not core and "\n" not in text:
+                out.append(f"`{text}`")
+                if "citationId" in run:
+                    out.append(f"[^{run['citationId']}]")
+                continue
             inner = _code_span(core) if run.get("code") else _hard_breaks(escape_inline(core))
             if core:
                 if run.get("strike"):
@@ -492,7 +499,7 @@ def runs_to_markdown(runs: list[Run]) -> str:
                     inner = f"*{inner}*"
                 if run.get("href"):
                     inner = f"[{inner}]({parens(run['href'])})"
-            out.append(_hard_breaks(lead) + inner + _hard_breaks(trail))
+            out.append(_hard_breaks(lead) + (inner if core else "") + _hard_breaks(trail))
         if "citationId" in run:
             out.append(f"[^{run['citationId']}]")
     # A blank line ends a paragraph in Markdown: consecutive line breaks collapse into one hard break.

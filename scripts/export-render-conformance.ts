@@ -54,6 +54,8 @@ for (let i = 0; i < 500; i++) {
   });
   runsToMd.push({ runs: list, markdown: runsToMarkdown(list) });
 }
+// Whitespace-only code runs keep the whitespace inside the backticks (a newline cannot be inside a code span).
+for (const list of [[{ text: ' ', code: true }], [{ text: 'a' }, { text: '  ', code: true }, { text: 'b' }], [{ text: '\t', code: true, bold: true }], [{ text: ' ', code: true, citationId: 'c1' }], [{ text: '\n', code: true }], [{ text: ' \n ', code: true }]] as InlineRun[][]) runsToMd.push({ runs: list, markdown: runsToMarkdown(list) });
 
 // ---- fromMarkdown ----------------------------------------------------------------------------------------------------
 
