@@ -37,7 +37,7 @@ Load `@supersolutions/super-editor-ui/styles.css` once on the page.
 
 The plugin offers an agent the same guarded operations as the MCP server, named `editor_*`. A tool addresses a
 document by `documentId`, or the most recent card on screen when it is omitted; `resolveDocument` adds documents
-that are not on screen.
+that are not on screen. Every revision an agent tool creates is recorded under `agentActor` (default `{ id: 'chat-agent', kind: 'agent' }`).
 
 | Authority | Tools | Behaviour |
 | --- | --- | --- |
