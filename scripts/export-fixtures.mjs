@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createAllBlocksExample } from '../dist/examples/all-blocks.js';
 import { createResearchExample } from '../dist/examples/report.js';

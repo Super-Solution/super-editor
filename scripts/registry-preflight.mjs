@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 /** Read-only preflight. Return a complete plan before any caller publishes bytes. */
 export async function planPublication(items, lookup) {
   const pending = []; const skipped = [];

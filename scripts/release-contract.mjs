@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 export const packageOrder = ['core', 'opc', 'docx', 'ui', 'react', 'element', 'chat-plugin', 'api', 'mcp', 'cli'];

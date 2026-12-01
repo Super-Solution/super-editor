@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AGENT_ACTIONS, TRANSPORT_LIMITS, createDocument, createEditor, createReportService, getAgentAction, runAgentAction } from '../packages/core/src/index.js';

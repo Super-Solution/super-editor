@@ -1,4 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -130,4 +133,14 @@ test('the README cannot drift from the code: version, package list, folder layou
 test('the agent guide names every block type', async () => {
   const guide = await read('docs/AGENT-GUIDE.md');
   for (const type of BLOCK_TYPES) assert.ok(guide.includes(`\`${type}\``), `AGENT-GUIDE.md does not name the ${type} block`);
+});
+
+test('every source file carries an SPDX-License-Identifier header, as the README says', async (t) => {
+  let listing: string;
+  try { listing = execFileSync('git', ['ls-files', '*.ts', '*.tsx', '*.go', '*.rs', '*.py', '*.mjs'], { cwd: root, encoding: 'utf8' }); }
+  catch { return t.skip('not a git checkout'); }
+  const files = listing.split('\n').filter((file) => file && !/node_modules|\/dist\/|\.d\.ts$|^examples\/|\/fixtures\/|\.config\.|generated/.test(file));
+  const missing: string[] = [];
+  for (const file of files) if (!/SPDX-License-Identifier:\s*\S+/.test((await readFile(resolve(root, file), 'utf8')).split('\n', 5).join('\n'))) missing.push(file);
+  assert.deepEqual(missing, []);
 });

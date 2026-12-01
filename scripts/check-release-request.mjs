@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { releasePackages } from './release-contract.mjs';
