@@ -54,8 +54,8 @@ for (let i = 0; i < 500; i++) {
   });
   runsToMd.push({ runs: list, markdown: runsToMarkdown(list) });
 }
-// Whitespace-only code runs keep the whitespace inside the backticks (a newline cannot be inside a code span).
-for (const list of [[{ text: ' ', code: true }], [{ text: 'a' }, { text: '  ', code: true }, { text: 'b' }], [{ text: '\t', code: true, bold: true }], [{ text: ' ', code: true, citationId: 'c1' }], [{ text: '\n', code: true }], [{ text: ' \n ', code: true }]] as InlineRun[][]) runsToMd.push({ runs: list, markdown: runsToMarkdown(list) });
+// Whitespace-only code runs keep the whitespace inside the backticks (a newline cannot be inside a code span). A "!" before a link is escaped.
+for (const list of [[{ text: ' ', code: true }], [{ text: 'a' }, { text: '  ', code: true }, { text: 'b' }], [{ text: '\t', code: true, bold: true }], [{ text: ' ', code: true, citationId: 'c1' }], [{ text: '\n', code: true }], [{ text: ' \n ', code: true }], [{ text: 'a!' }, { text: 'i', href: 'https://example.com' }], [{ text: '!' }, { text: 'i', href: 'https://example.com', bold: true }], [{ text: 'wow! ' }, { text: 'i', href: 'https://example.com' }], [{ text: '!', bold: true }, { text: 'i', href: 'https://example.com' }], [{ text: '!' }, { text: ' i', href: 'https://example.com' }], [{ text: 'a', italic: true }, { text: 'b', bold: true }], [{ text: ' ' }, { text: 'a', italic: true }, { text: 'b', bold: true, italic: true }], [{ text: 'x' }, { text: 'a', italic: true }, { text: 'b', bold: true }], [{ text: 'a', italic: true, strike: true }, { text: 'b', italic: true }], [{ text: 'é' }, { text: 'a', italic: true }, { text: 'b', bold: true }], [{ text: 'a', italic: true, citationId: 'c1' }, { text: 'b', bold: true }], [{ text: 'a ', italic: true }, { text: 'b', bold: true }]] as InlineRun[][]) runsToMd.push({ runs: list, markdown: runsToMarkdown(list) });
 
 // ---- fromMarkdown ----------------------------------------------------------------------------------------------------
 

@@ -480,3 +480,20 @@ test('a code run of only whitespace survives a Markdown round trip instead of le
     assert.deepEqual(fromMarkdown(markdown, { idPrefix: 'x' })[0]?.content, { type: 'paragraph', runs: [{ text: 'a' }, { text, code: true }, { text: 'b' }] });
   }
 });
+
+test('a "!" right before a link is not read back as image syntax', () => {
+  for (const before of ['!', 'wow!', 'a\\!']) {
+    const written = [{ text: before }, { text: 'i', href: 'https://example.com/y' }];
+    const markdown = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: written }, citationIds: [] }]).getSnapshot(), { title: false });
+    assert.deepEqual(fromMarkdown(markdown, { idPrefix: 'x' })[0]?.content, { type: 'paragraph', runs: written }, markdown);
+  }
+});
+
+test('an italic run directly before a bold run reads back as two runs', () => {
+  for (const [before, second] of [['', { bold: true }], ['w ', { bold: true, italic: true }], ['(', { italic: true, strike: true }]] as const) {
+    const written = [...(before ? [{ text: before }] : []), { text: 'a', italic: true }, { text: 'b', ...second }];
+    const markdown = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: written }, citationIds: [] }]).getSnapshot(), { title: false });
+    const back = fromMarkdown(markdown, { idPrefix: 'x' })[0]?.content;
+    assert.deepEqual(back && 'runs' in back ? back.runs : undefined, written, markdown);
+  }
+});

@@ -161,7 +161,8 @@ function codeSpan(text: string): string {
 /** Underline and highlight have no markdown form and are dropped. Block-level line breaks become hard breaks. */
 export function runsToMarkdown(input: readonly InlineRun[]): string {
   let out = '';
-  for (const run of normalizeRuns(input)) {
+  const list = normalizeRuns(input);
+  for (const [position, run] of list.entries()) {
     if (run.text !== '') {
       const lead = /^\s*/u.exec(run.text)![0];
       // Not `/\s*$/`: on a long run of whitespace inside the text that backtracks quadratically.
@@ -174,9 +175,15 @@ export function runsToMarkdown(input: readonly InlineRun[]): string {
       let inner = run.code ? codeSpan(core) : escapeInline(core).replace(/\n/g, '  \n');
       if (core) {
         if (run.strike) inner = `~~${inner}~~`;
-        if (run.bold && run.italic) inner = `***${inner}***`; else if (run.bold) inner = `**${inner}**`; else if (run.italic) inner = `*${inner}*`;
+        // `*a***b**` reads back as one italic run holding "a**b"; underscores keep the two apart when nothing letter-like comes before.
+        const next = list[position + 1];
+        const touchesEmphasis = !trail && run.citationId === undefined && next !== undefined && (next.bold || next.italic) && !next.href && next.text !== '' && !/^\s/u.test(next.text);
+        const mark = run.italic && !run.bold && touchesEmphasis && !/[\p{L}\p{N}]$/u.test(out + lead) ? '_' : '*';
+        if (run.bold && run.italic) inner = `***${inner}***`; else if (run.bold) inner = `**${inner}**`; else if (run.italic) inner = `${mark}${inner}${mark}`;
         if (run.href) inner = `[${inner}](${run.href.replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
       }
+      // A "!" right before a link would read back as image syntax and lose the "!".
+      if (run.href && core && lead === '' && out.endsWith('!')) out = `${out.slice(0, -1)}\\!`;
       out += lead.replace(/\n/g, '  \n') + (core === '' ? '' : inner) + trail.replace(/\n/g, '  \n');
     }
     if (run.citationId !== undefined) out += `[^${run.citationId}]`;

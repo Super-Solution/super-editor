@@ -6,6 +6,10 @@ All notable changes to the ten `@supersolutions/super-editor-*` packages (releas
 
 ### Fixed
 
+- **A "!" before a link no longer turns the link into an image on a Markdown round trip** (`@supersolutions/super-editor-core`, and the Go and Python ports). `wow!` followed by a link was written as `wow![text](url)`, which reads back as image syntax and drops the "!". The "!" is now escaped.
+
+- **An italic run directly before a bold run is no longer merged into it on a Markdown round trip** (`@supersolutions/super-editor-core`, and the Go and Python ports). `*a***b**` reads back as one italic run holding "a**b". The italic run is now written with underscores when nothing letter-like comes before it, which the reader keeps apart; an italic run that starts in the middle of a word still uses asterisks.
+
 - **A code run of only whitespace survives a Markdown export** (`@supersolutions/super-editor-core`, and the Go and Python ports). The whitespace was moved outside the backticks and an empty ```` `` ```` was left behind, so `` ` ` `` came back as the text " ``". The whitespace now stays inside the code span; a run of only line breaks writes just the breaks. Found by round-tripping 20,000 random Markdown inputs.
 
 - **`toHTML` is inert for a document that was never validated** (`@supersolutions/super-editor-core`). The heading level, a run's highlight, a callout or metric tone, an image width and a table column's alignment were written into the markup as they came, so a hand-built or unchecked JSON document could break out of the attribute (`"><img onerror=…>`). Found by feeding `toHTML` a snapshot with hostile enum fields. Each is escaped now and a heading level outside 1–6 falls back to `h2`. Validated documents render exactly as before.

@@ -469,10 +469,26 @@ def parens(url: str) -> str:
     return url.replace("(", "%28").replace(")", "%29")
 
 
+def _italic_mark(run: Run, following: Run | None, trail: str, out: list[str], lead: str) -> str:
+    """`*a***b**` reads back as one italic run holding "a**b".
+
+    Underscores keep the two apart when no letter comes before.
+    """
+    if run.get("bold") or trail or "citationId" in run or following is None:
+        return "*"
+    text = following["text"]
+    touches = (following.get("bold") or following.get("italic")) and not following.get("href") and text != ""
+    if not touches or len(js_ltrim(text)) != len(text):
+        return "*"
+    before = ("".join(out[-1:]) + lead)[-1:]
+    return "*" if before and unicodedata.category(before)[0] in ("L", "N") else "_"
+
+
 def runs_to_markdown(runs: list[Run]) -> str:
     """Serialize runs. Underline and highlight have no markdown form and are dropped."""
     out: list[str] = []
-    for run in normalize_runs(runs):
+    items = normalize_runs(runs)
+    for position, run in enumerate(items):
         text = run["text"]
         if text != "":
             core = js_trim(text)
@@ -496,9 +512,15 @@ def runs_to_markdown(runs: list[Run]) -> str:
                 elif run.get("bold"):
                     inner = f"**{inner}**"
                 elif run.get("italic"):
-                    inner = f"*{inner}*"
+                    mark = _italic_mark(
+                        run, items[position + 1] if position + 1 < len(items) else None, trail, out, lead
+                    )
+                    inner = f"{mark}{inner}{mark}"
                 if run.get("href"):
                     inner = f"[{inner}]({parens(run['href'])})"
+            # A "!" right before a link would read back as image syntax and lose the "!".
+            if run.get("href") and core and not lead and out and out[-1].endswith("!"):
+                out[-1] = out[-1][:-1] + "\\!"
             out.append(_hard_breaks(lead) + (inner if core else "") + _hard_breaks(trail))
         if "citationId" in run:
             out.append(f"[^{run['citationId']}]")
