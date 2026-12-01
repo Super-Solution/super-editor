@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 SUPER SOLUTION LABS INC
 import {
-  createDocument, createEditor, safeUrl, unknownOptionIssues, withHints,
+  LIMITS, createDocument, createEditor, safeUrl, unknownOptionIssues, withHints,
   type BlockInput, type EditorIssue, type ImportResult, type Importer, type Operation, type ResearchDocument,
 } from '@supersolutions/super-editor-core';
 import { XmlError, ZipError, attribute, openPackage, textContent, type OpenedPackage, type PackageRelationship, type XmlElement } from '@supersolutions/super-editor-opc';
@@ -246,6 +246,8 @@ export async function importDocx(input: string | Uint8Array, options: DocxImport
       if (found !== '') title = found;
     }
     if (title === undefined || title.trim() === '') return refuse([issue('options.title', 'The file has no title: no paragraph in the Title style and no title in its properties, and none was given.', 'Pass options.title (the file name is a reasonable choice).')]);
+    // Said here, in the file's own terms, before pictures are stored: the model's own check would name `document.blocks`.
+    if (built.blocks.length > LIMITS.blocks) return refuse([issue('input', `The Word file has ${built.blocks.length} blocks (paragraphs, list items, tables, images), and one document holds at most ${LIMITS.blocks}.`, 'Split the file into parts and import each, or remove content that is not needed.')]);
     await storePictures(pkg, built.pictures, built.blocks, options, tally);
 
     const editorOptions = options.now ? { now: options.now } : {};
