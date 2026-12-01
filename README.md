@@ -39,7 +39,7 @@ The chat plugin is built on the published `@supersolutions/super-protocol` contr
 Node.js 22+ is required (validated on Node 24).
 
 ```sh
-npm ci --ignore-scripts   # needs @supersolutions/super-protocol on npm; until it is published see docs/RELEASING.md
+npm ci --ignore-scripts   # installs @supersolutions/super-protocol from npm (the chat plugin pins it)
 npm run check
 npm run build:demo
 npm run example
