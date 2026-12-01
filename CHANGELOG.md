@@ -8,7 +8,7 @@ All notable changes to the ten `@supersolutions/super-editor-*` packages (releas
 
 - **A Word file with more blocks than one document holds is refused in plain words** (`@supersolutions/super-editor-docx`). A file with 5,001 paragraphs came back as `Expected an array with at most 5000 entries` at `document.blocks`, and a much larger one as `at most 256 entries` at `transaction.operations`. It now says `The Word file has 6000 blocks (paragraphs, list items, tables, images), and one document holds at most 5000`, before any picture is stored.
 
-- **A "!" before a link no longer turns the link into an image on a Markdown round trip** (`@supersolutions/super-editor-core`, and the Go and Python ports). `wow!` followed by a link was written as `wow![text](url)`, which reads back as image syntax and drops the "!". The "!" is now escaped.
+- **A "!" before a link no longer turns the link into an image on a Markdown round trip** (`@supersolutions/super-editor-core`, and the Go and Python ports). `wow!` followed by a link was written with the "!" right against the link's opening bracket, which reads back as image syntax and drops the "!". The "!" is now escaped.
 
 - **An italic run directly before a bold run is no longer merged into it on a Markdown round trip** (`@supersolutions/super-editor-core`, and the Go and Python ports). `*a***b**` reads back as one italic run holding "a**b". The italic run is now written with underscores when nothing letter-like comes before it, which the reader keeps apart; an italic run that starts in the middle of a word still uses asterisks.
 
