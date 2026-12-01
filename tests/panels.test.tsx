@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { act } from 'react';
@@ -167,7 +169,7 @@ test('StatusBar shows words, reading time, blocks, charts and revision; SaveIndi
   apply(cjk, [{ type: 'insertBlock', block: paragraph('p', '這是一份中文研究報告') }]);
   assert.equal(documentCounts(cjk.getSnapshot(), defaultLabels).words, '10 words', 'each CJK character counts as a word');
   await withDom(async (h) => {
-    await h.render(<StatusBar document={editor.getSnapshot()} save={{ state: 'saved', savedAt: new Date(Date.now() - 5 * 60_000).toISOString() }}><span>3 selected</span></StatusBar>);
+    await h.render(<StatusBar document={editor.getSnapshot()} locale="en-US" save={{ state: 'saved', savedAt: new Date(Date.now() - 5 * 60_000).toISOString() }}><span>3 selected</span></StatusBar>);
     const bar = must(h.container, '.se-status-bar');
     assert.equal(bar.getAttribute('role'), 'group'); assert.equal(bar.getAttribute('aria-label'), 'Document status');
     assert.ok(all(bar, '.se-status-items li').length >= 4);
@@ -265,7 +267,7 @@ test('RevisionHistory lists newest first with summaries, selection, keyboard foc
     const selected: number[] = [], restored: number[] = [], compared: number[] = [];
     const current = editor.getSnapshot();
     const diff = diffDocuments(first, current);
-    await h.render(<RevisionHistory revisions={editor.getRevisions()} currentRevision={current.revision} selected={2} now={Date.parse(at) + 3 * 3_600_000}
+    await h.render(<RevisionHistory revisions={editor.getRevisions()} currentRevision={current.revision} selected={2} locale="en-US" now={Date.parse(at) + 3 * 3_600_000}
       onSelect={(entry) => selected.push(entry.revision)} onRestore={(entry) => restored.push(entry.revision)} onCompare={(entry) => compared.push(entry.revision)} diff={diff} />);
     const items = all(h.container, 'button.se-history-item');
     assert.equal(items.length, 3);
@@ -330,7 +332,7 @@ test('DocumentHeader edits the title through setTitle, reverts on Escape and sta
   await withDom(async (h) => {
     const editor = everyBlock();
     const results: boolean[] = [], titles: string[] = [];
-    const Header = (props: Partial<Parameters<typeof DocumentHeader>[0]> = {}): ReactNode => <DocumentHeader document={editor.getSnapshot()} editor={editor} onResult={(result) => results.push(result.ok)} onTitleChange={(title) => titles.push(title)} now={Date.parse(at) + 120_000} {...props} />;
+    const Header = (props: Partial<Parameters<typeof DocumentHeader>[0]> = {}): ReactNode => <DocumentHeader document={editor.getSnapshot()} editor={editor} onResult={(result) => results.push(result.ok)} onTitleChange={(title) => titles.push(title)} now={Date.parse(at) + 120_000} locale="en-US" {...props} />;
     await h.render(<Header />);
     const input = must<HTMLTextAreaElement>(h.container, 'h1 textarea');
     assert.equal(input.value, 'Every block'); assert.equal(input.getAttribute('aria-label'), 'Document title'); assert.equal(input.maxLength, 1000);

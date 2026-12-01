@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AGENT_ACTIONS, TRANSPORT_LIMITS, createDocument, createEditor, createReportService, getAgentAction, runAgentAction } from '../packages/core/src/index.js';
@@ -423,4 +425,19 @@ test('a property named like an Object.prototype member is an unknown property, n
   const issue = fails(run(service, 'get_outline', input), 'validation');
   assert.match(issue.message, /Unknown property/);
   for (const key of ['constructor', 'toString', 'valueOf']) fails(run(service, 'get_outline', { [key]: 1 }), 'validation');
+});
+
+test('import_markdown keeps a footnote that is not a citation of this document as text instead of refusing the file', () => {
+  const service = fresh();
+  const done = run(service, 'import_markdown', { markdown: 'Taxes rose[^1] again[^src].\n\n[^1]: Ministry of Finance, 2026.' });
+  assert.equal(done.ok, true, JSON.stringify(done));
+  const body = JSON.stringify(service.read());
+  assert.match(body, /Taxes rose\[\^1\] again\[\^src\]\./);
+  assert.doesNotMatch(body, /"citationId":/);
+  // A citation the document does have is still read as a marker.
+  const added = run(service, 'add_citation', { title: 'Source', url: 'https://example.com/s', id: 'src' });
+  assert.equal(added.ok, true, JSON.stringify(added));
+  const again = run(service, 'import_markdown', { markdown: 'Known[^src] unknown[^zz].' });
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.match(JSON.stringify(service.read()), /"citationId":"src"/);
 });

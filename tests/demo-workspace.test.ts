@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TEMPLATE_KINDS, diffDocuments, parseDocument, transaction, validateDocument } from '@supersolutions/super-editor-core';

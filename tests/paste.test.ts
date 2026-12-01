@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
@@ -88,6 +90,10 @@ test('pasted or dropped image files go through uploadImage and become image bloc
   huge.interaction.clipboard.pasteFiles([png]);
   assert.equal(huge.feedback.at(-1)?.kind, 'error');
   assert.equal(harness().interaction.clipboard.pasteFiles([new File(['x'], 'a.txt', { type: 'text/plain' })]), false);
+  // A dropped file that is not an image is refused in words (the surface cancels the drop, or the browser would open the file).
+  const dropped = harness();
+  assert.equal(dropped.interaction.clipboard.pasteFiles([new File(['x'], 'a.pdf', { type: 'application/pdf' })], { dropped: true }), true);
+  assert.equal(dropped.feedback.at(-1)?.message, 'Only images can be dropped here.');
 });
 
 test('interaction messages translate notices, menu labels and shortcut descriptions', () => {
@@ -169,4 +175,37 @@ test('notices with a count or a name are templates a host can translate, and car
   interaction.selection.set(['p1']); interaction.commands.turnInto('heading2', ['p1']);
   assert.equal(feedback.at(-1)!.message, '已將 1 個區塊轉為 標題 2', 'a block kind inside a template is translated too');
   assert.equal(feedback.at(-1)!.template, 'Turned {count} block into {type}');
+});
+
+test('HTML paste reads a list item\'s own text and checkbox, not those of the lists under it', () => {
+  const [todo] = contents('<ul><li><input type="checkbox" checked>Done<ul><li><input type="checkbox">Nested open</li></ul></li><li><div>Wrapped<ol><li>Under</li></ol></div></li></ul>');
+  assert.deepEqual(todo, { type: 'list', ordered: false, items: ['Done', 'Nested open', 'Wrapped'], style: 'todo', checked: [true, false, false], indent: [0, 1, 0] });
+  const [plain] = contents('<ul><li>A<ul><li><input type="checkbox" checked>B</li></ul></li></ul>');
+  assert.deepEqual((plain as { checked?: boolean[] }).checked, [false, true], 'a nested item\'s checkbox is not the outer item\'s');
+});
+
+test('HTML paste does not hand the browser markup nested far deeper than any page', () => {
+  // The browser's own parser is quadratic here (40,000 nested divs: 8.6 s, 150,000: minutes), so the paste falls back to plain text first.
+  for (const open of ['<div>', '<ul><li>', '<table><tr><td>', '<span>', '<b><i><u>']) {
+    const deep = warningsOf(open.repeat(2_000) + 'x');
+    assert.equal(deep.blocks, null, open);
+    assert.deepEqual(deep.codes, ['html-too-deep:1'], open);
+    assert.deepEqual(deep.warnings[0]!.params, { count: 1, limit: 1_000 });
+  }
+  assert.equal(warningsOf('<div>'.repeat(900) + 'x' + '</div>'.repeat(900)).blocks?.length, 1, 'real nesting is fine');
+  // Elements that end themselves do not nest, so loose markup is not "deep".
+  const loose = warningsOf('<p>a'.repeat(5_000) + '<ul>' + '<li>b'.repeat(900) + '</ul>');
+  assert.deepEqual(loose.codes.filter((code) => code.startsWith('html-too-deep')), []);
+  // Closing tags bring the depth back, so a long document of siblings is not nested either.
+  assert.equal(warningsOf('<div><span>a</span></div>'.repeat(5_000)).codes.includes('html-too-deep:1'), false);
+});
+
+test('HTML paste with no complete tag is refused in one pass, however long', () => {
+  // A pattern for "<, a letter, anything, >" took time that grew with the square of the length on `<a<a<a…` (about a minute at 1 MB).
+  const started = Date.now();
+  assert.equal(htmlToBlocks('<a'.repeat(450_000), ids, { parse }), null);
+  assert.equal(htmlToBlocks('<'.repeat(900_000) + 'a', ids, { parse }), null);
+  assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+  assert.deepEqual(htmlToBlocks('<p>hi</p>', ids, { parse })?.map((block) => block.content.type), ['paragraph']);
+  assert.equal(htmlToBlocks('a <b and c', ids, { parse }), null);
 });

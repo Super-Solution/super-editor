@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import { randomUUID } from 'node:crypto';
 import { registry, packageName } from './release-contract.mjs';
 

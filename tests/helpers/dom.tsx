@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import { JSDOM } from 'jsdom';
 import { act } from 'react';
 import type { ReactNode } from 'react';

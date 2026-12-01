@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright 2026 SUPER SOLUTION LABS INC
 """Writes the Word fixtures used by tests/docx-import.test.ts into tests/fixtures/docx.
 
 The files are made with python-docx (an independent writer, not our own exporter) so the importer is tested on a file it did not write.

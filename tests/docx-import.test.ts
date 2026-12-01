@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -488,3 +490,10 @@ test('a file saved again by LibreOffice still imports with the same text', { ski
 });
 
 void W; void BMP;
+
+test('a file with more blocks than one document holds says so in the file\'s terms', async () => {
+  const body = (count: number): string => Array.from({ length: count }, (_, index) => para(run(text(`Paragraph ${index}`)))).join('');
+  assert.equal((await importSpec({ body: body(5000) })).document.blocks.length, 5000);
+  const issues = await failed(await docx({ body: body(5001) }));
+  assert.match(issues.map(entry => entry.message).join(), /Word file has 5001 blocks.*at most 5000/);
+});

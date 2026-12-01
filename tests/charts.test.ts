@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChartSpec } from '@supersolutions/super-editor-core';
@@ -363,7 +365,7 @@ test('contrastRatio, pickInk and parseColor follow WCAG and CSS', () => {
     ['#abc', '#aabbcc'], ['#AABBCC', '#aabbcc'], ['#aabbccdd', '#aabbcc'], ['rgb(37, 99, 235)', '#2563eb'], ['rgb(37 99 235 / 50%)', '#2563eb'], ['rgba(37,99,235,.5)', '#2563eb'], ['rgb(100% 0% 0%)', '#ff0000'],
     ['hsl(221 83% 53%)', '#2463eb'], ['hsl(0, 100%, 50%)', '#ff0000'], ['oklch(0.546 0.245 262.881)', '#155dfc'], ['oklch(100% 0 0)', '#ffffff'], ['oklab(0 0 0)', '#000000'], ['white', '#ffffff'], ['black', '#000000'], ['  #FFF ', '#ffffff'],
   ] as const) assert.equal(parseColor(text), hex, text);
-  for (const text of ['', 'none', 'var(--x)', 'color-mix(in srgb, red, blue)', 'rgb(none 0 0)', 'currentColor', 'Canvas', '#12', 'rgb(1 2)', 'rebeccapurple', 'oklch(from red l c h)']) assert.equal(parseColor(text), null, text);
+  for (const text of ['', 'none', 'var(--x)', 'color-mix(in srgb, red, blue)', 'rgb(none 0 0)', 'currentColor', 'Canvas', '#12', 'rgb(1 2)', 'rebeccapurple', 'oklch(from red l c h)', 'constructor', '__proto__', 'toString', 'hasOwnProperty']) assert.equal(parseColor(text), null, text);
 });
 
 test('heat-map labels reach WCAG 4.5:1 on every cell, in the light and dark palettes, in the layout and in the exported SVG', () => {

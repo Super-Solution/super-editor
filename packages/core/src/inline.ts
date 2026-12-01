@@ -144,7 +144,7 @@ export function escapeInline(text: string): string {
 export function escapeHeadingText(text: string): string {
   return escapeInline(text).replace(/(^|\s)(#+)$/, (_match, lead: string, hashes: string) => `${lead}${hashes.replace(/#/g, '\\#')}`);
 }
-const HSPACE = '[^\\S\\r\\n\\u2028\\u2029]', TABLE_RULE_LINE = new RegExp(`^(${HSPACE}*)(?=\\|?${HSPACE}*:?-+:?${HSPACE}*(?:\\|${HSPACE}*:?-+:?${HSPACE}*)*\\|?${HSPACE}*$)(?=[^\\r\\n\\u2028\\u2029]*\\|)`, 'gm');
+const HSPACE = '[^\\S\\r\\n\\u2028\\u2029]', TABLE_RULE_LINE = new RegExp(`^(${HSPACE}*)(?!${HSPACE})(?=(?:\\|${HSPACE}*)?:?-+:?${HSPACE}*(?:\\|${HSPACE}*:?-+:?${HSPACE}*)*(?:\\|${HSPACE}*)?$)(?=[^\\r\\n\\u2028\\u2029]*\\|)`, 'gm');
 /**
  * Escapes constructs that would start a block when they begin a line: headings, quotes, list markers, ordered markers, setext
  * underlines, thematic breaks written with spaces (`--- ---`) and a table delimiter row (`|---|---|`), which turns the line above it
@@ -161,17 +161,30 @@ function codeSpan(text: string): string {
 /** Underline and highlight have no markdown form and are dropped. Block-level line breaks become hard breaks. */
 export function runsToMarkdown(input: readonly InlineRun[]): string {
   let out = '';
-  for (const run of normalizeRuns(input)) {
+  const list = normalizeRuns(input);
+  for (const [position, run] of list.entries()) {
     if (run.text !== '') {
-      const lead = /^\s*/u.exec(run.text)![0], trail = run.text.length > lead.length ? /\s*$/u.exec(run.text)![0] : '';
+      const lead = /^\s*/u.exec(run.text)![0];
+      // Not `/\s*$/`: on a long run of whitespace inside the text that backtracks quadratically.
+      let trailStart = run.text.length;
+      while (trailStart > lead.length && /\s/u.test(run.text[trailStart - 1]!)) trailStart -= 1;
+      const trail = run.text.slice(trailStart);
       const core = run.text.slice(lead.length, run.text.length - trail.length);
+      // A code run of only whitespace keeps it inside the backticks; moved outside, it would leave an empty `` that reads back as text.
+      if (run.code && core === '' && !run.text.includes('\n')) { out += `\`${run.text}\``; if (run.citationId !== undefined) out += `[^${run.citationId}]`; continue; }
       let inner = run.code ? codeSpan(core) : escapeInline(core).replace(/\n/g, '  \n');
       if (core) {
         if (run.strike) inner = `~~${inner}~~`;
-        if (run.bold && run.italic) inner = `***${inner}***`; else if (run.bold) inner = `**${inner}**`; else if (run.italic) inner = `*${inner}*`;
+        // `*a***b**` reads back as one italic run holding "a**b"; underscores keep the two apart when nothing letter-like comes before.
+        const next = list[position + 1];
+        const touchesEmphasis = !trail && run.citationId === undefined && next !== undefined && (next.bold || next.italic) && !next.href && next.text !== '' && !/^\s/u.test(next.text);
+        const mark = run.italic && !run.bold && touchesEmphasis && !/[\p{L}\p{N}]$/u.test(out + lead) ? '_' : '*';
+        if (run.bold && run.italic) inner = `***${inner}***`; else if (run.bold) inner = `**${inner}**`; else if (run.italic) inner = `${mark}${inner}${mark}`;
         if (run.href) inner = `[${inner}](${run.href.replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
       }
-      out += lead.replace(/\n/g, '  \n') + inner + trail.replace(/\n/g, '  \n');
+      // A "!" right before a link would read back as image syntax and lose the "!".
+      if (run.href && core && lead === '' && out.endsWith('!')) out = `${out.slice(0, -1)}\\!`;
+      out += lead.replace(/\n/g, '  \n') + (core === '' ? '' : inner) + trail.replace(/\n/g, '  \n');
     }
     if (run.citationId !== undefined) out += `[^${run.citationId}]`;
   }

@@ -147,3 +147,21 @@ test('mode="edit" says it is the basic editor: a data-editor attribute, and one 
     dom.window.close();
   } finally { console.warn = original; }
 });
+
+test('hosts get typed events and a typed tag without casts', () => {
+  const { el, close } = page();
+  const messages: string[] = [];
+  const revisions: number[] = [];
+  // `change` and `error` carry typed details; other events keep their usual types; any other name is still accepted.
+  el.addEventListener('error', (e) => messages.push(e.detail.message));
+  el.addEventListener('change', (e) => revisions.push(e.detail.revision));
+  el.addEventListener('click', (e) => revisions.push(e.clientX));
+  el.addEventListener('my-own-event', () => {});
+  assert.equal(el.load({ nonsense: true }), false);
+  assert.equal(messages.length, 1);
+  assert.deepEqual(revisions, []);
+  // The default tag is known to the DOM typings, so a query needs no cast.
+  const found: SuperEditorElement | null = el.ownerDocument.querySelector('super-editor');
+  assert.equal(found, el);
+  close();
+});

@@ -16,6 +16,47 @@ export function clipText(text: string, max: number): string {
   const last = text.charCodeAt(end - 1);
   return text.slice(0, end > 0 && last >= 0xd800 && last <= 0xdbff ? end - 1 : end);
 }
+
+/**
+ * Each run of whitespace that holds a line break becomes one space; other runs stay as they are. The same as
+ * a replace with the pattern whitespace, line break, whitespace, which is quadratic on a long run of whitespace with no line
+ * break at its end (20,000 spaces cost a second, and a block may hold 100,000 characters).
+ */
+export function collapseLineBreaks(text: string): string {
+  return text.replace(/\s+/g, run => (run.includes('\n') ? ' ' : run));
+}
+
+const HEADING_START = /^\s*#\s+/;
+const HEADING_SLOW = /^\s*#\s+(.+?)\s*#*\s*$/m;
+const HEADING_SLOW_MAX = 2000;
+const HEADING_LINE_BREAK = /[\r\u2028\u2029]/;
+
+/**
+ * The text of a Markdown `# Title` line, without its closing hashes, or undefined when the line is not a level-1 heading.
+ * One pass: the single regex it replaces, `^\s*#\s+(.+?)\s*#*\s*$`, backtracks cubically on a line with a long run of
+ * whitespace (2,000 spaces took seconds, 4,000 a minute), and a client controls that line.
+ */
+export function headingTitle(line: string): string | undefined {
+  const body = line.endsWith('\r') ? line.slice(0, -1) : line;
+  if (HEADING_LINE_BREAK.test(body)) {
+    // `.` stops at a line break, so a break inside decides what matches; rare, and bounded.
+    return line.length > HEADING_SLOW_MAX ? undefined : HEADING_SLOW.exec(line)?.[1];
+  }
+  const start = HEADING_START.exec(body);
+  if (!start) return undefined;
+  const from = start[0].length;
+  let end = body.length;
+  const space = (c: string) => /\s/.test(c);
+  while (end > from && space(body[end - 1]!)) end -= 1;
+  while (end > from && body[end - 1] === '#') end -= 1;
+  while (end > from && space(body[end - 1]!)) end -= 1;
+  if (end > from) return body.slice(from, end);
+  // Nothing but whitespace and hashes after the marker: the regex's `.+?` still takes one character.
+  if (from < body.length) return body[from];
+  // Only whitespace after the marker: all but one of it is the separator, and the last is the title.
+  return from - start[0].lastIndexOf('#') - 1 >= 2 ? body[from - 1] : undefined;
+}
+
 export function runsText(runs: readonly InlineRun[]): string { return runs.map(run => run.text).join(''); }
 
 /**

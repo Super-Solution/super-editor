@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 // Bump the root workspace and all packages to one version, together with
 // their exact internal dependency versions and publish tag, as
 // scripts/release-contract.mjs requires. Then refresh the lockfile with

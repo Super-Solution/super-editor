@@ -97,3 +97,29 @@ test('the demo is usable at phone width: no horizontal page scroll', async (t) =
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
+
+test('a file dropped on the document is never left to the browser, which would open it in place of the page', async (t) => {
+  if (!browser) return t.skip('no Chromium');
+  const { page, errors, close } = await open();
+  try {
+    // A string, because the bundler that runs these tests would add a helper that does not exist in the page.
+    const outcome = await page.evaluate(`(() => {
+      const target = document.querySelector('p.se-paragraph');
+      const drop = (name, type) => {
+        const data = new DataTransfer();
+        data.items.add(new File(['x'], name, { type }));
+        const over = new DragEvent('dragover', { dataTransfer: data, bubbles: true, cancelable: true });
+        target.dispatchEvent(over);
+        const dropped = new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true });
+        target.dispatchEvent(dropped);
+        return { over: over.defaultPrevented, drop: dropped.defaultPrevented };
+      };
+      return { pdf: drop('report.pdf', 'application/pdf'), image: drop('shot.png', 'image/png'), noType: drop('notes', '') };
+    })()`) as { pdf: unknown; image: unknown; noType: unknown };
+    assert.deepEqual(outcome.pdf, { over: true, drop: true }, 'a PDF is refused, not opened');
+    assert.deepEqual(outcome.image, { over: true, drop: true });
+    assert.deepEqual(outcome.noType, { over: true, drop: true });
+    assert.match(await page.locator('body').innerText(), /Only images can be dropped here/);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});

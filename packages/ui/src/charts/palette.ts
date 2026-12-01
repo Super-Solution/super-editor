@@ -112,7 +112,7 @@ function oklabToRgb(lightness: number, a: number, b: number): [number, number, n
 export function parseColor(value: string | null | undefined): string | null {
   const text = (value ?? '').trim().toLowerCase();
   if (!text) return null;
-  if (text in KEYWORDS) return KEYWORDS[text]!;
+  if (Object.hasOwn(KEYWORDS, text)) return KEYWORDS[text]!;
   const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(text);
   if (hex) {
     const digits = hex[1]!;
@@ -120,7 +120,7 @@ export function parseColor(value: string | null | undefined): string | null {
   }
   const call = /^(rgba?|hsla?|oklch|oklab)\(([^)]*)\)$/.exec(text);
   if (!call) return null;
-  const parts = call[2]!.replace(/\s*\/.*$/, '').split(/[\s,]+/).filter(Boolean);
+  const parts = call[2]!.replace(/\/.*$/, '').split(/[\s,]+/).filter(Boolean);
   if (parts.length < 3 || parts.length > 4 || parts.some((part) => /[a-z]{2,}/.test(part.replace(/deg|rad|turn|grad/, '')))) return null;
   const [p0, p1, p2] = parts as [string, string, string];
   let rgb: [number, number, number];

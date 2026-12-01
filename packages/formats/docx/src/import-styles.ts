@@ -119,7 +119,7 @@ const NAMES: Record<string, StyleKind> = {
 };
 const kindOfName = (name: string): StyleKind | undefined => {
   const lower = name.trim().toLowerCase(), heading = /^heading\s*([1-9])$/.exec(lower);
-  return heading ? { kind: 'heading', level: Number(heading[1]) } : NAMES[lower];
+  return heading ? { kind: 'heading', level: Number(heading[1]) } : Object.hasOwn(NAMES, lower) ? NAMES[lower] : undefined;
 };
 
 /** Reads `styles.xml`. Missing gives a style sheet in which every style is plain; the built-in ids (`Heading1`, `Title`, ...) are still recognised. */

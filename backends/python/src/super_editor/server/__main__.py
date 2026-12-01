@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import io
 import json
 import os
 import stat
@@ -94,9 +95,52 @@ class _Saving:
 
 class _Threaded(ThreadingMixIn, WSGIServer):
     daemon_threads = True
+    #: The largest body the handler accepts; a chunked body is read up to one byte past it, so the handler says 413.
+    max_body_bytes = 0
+
+
+def _dechunk(stream: Any, cap: int) -> bytes:
+    """The body of a ``Transfer-Encoding: chunked`` request, at most ``cap + 1`` bytes of it.
+
+    ``wsgiref`` hands the raw socket to the application, which would wait for an end of stream that only comes
+    when the client gives up: the request would hang. A malformed chunk ends the body where it is.
+    """
+    body = bytearray()
+    while len(body) <= cap:
+        line = stream.readline(65537)
+        try:
+            size = int(line.split(b";", 1)[0].strip() or b"x", 16)
+        except ValueError:
+            break
+        if size <= 0:
+            while stream.readline(65537) not in (b"\r\n", b"\n", b""):
+                pass  # trailers
+            break
+        data = stream.read(min(size, cap + 1 - len(body)))
+        body += data
+        if len(data) < size:
+            break
+        stream.readline(3)  # the CRLF after the chunk
+    return bytes(body[: cap + 1])
 
 
 class _Quiet(WSGIRequestHandler):
+    #: Seconds a client may stay silent mid-request before its connection is closed. Without it a client that sends
+    #: half a header, or half a chunked body, holds a thread for ever (the Go server closes after 10 s and 30 s).
+    timeout = 30
+
+    def parse_request(self) -> bool:
+        # wsgiref passes the raw socket on as `wsgi.input`, so a chunked body would never end: read it here, before
+        # the application runs, and present it as a body with a Content-Length (the cap makes an oversized one a 413).
+        if not super().parse_request():
+            return False
+        if "chunked" in self.headers.get("Transfer-Encoding", "").lower() and not self.headers.get("Content-Length"):
+            body = _dechunk(self.rfile, getattr(self.server, "max_body_bytes", 0) or limit("requestBytes"))
+            self.rfile = io.BytesIO(body)
+            del self.headers["Transfer-Encoding"]
+            self.headers["Content-Length"] = str(len(body))
+        return True
+
     def get_environ(self) -> dict[str, Any]:
         environ = super().get_environ()
         environ["wsgi_super_editor.raw_uri"] = self.path
@@ -138,6 +182,7 @@ def main(argv: list[str] | None = None) -> None:
     options = Options(max_body_bytes=args.max_body_bytes, read_only=args.read_only, base_path=args.base_path, cors=cors)
     host, _, port = args.addr.rpartition(":")
     server = make_server(host or "127.0.0.1", int(port), create_wsgi_app(service, options), _Threaded, _Quiet)
+    server.max_body_bytes = args.max_body_bytes or 0
     print(f"super-editor-server: {args.document} on http://{args.addr}", file=sys.stderr)
     server.serve_forever()
 

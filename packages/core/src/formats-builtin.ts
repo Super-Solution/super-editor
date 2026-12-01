@@ -112,7 +112,7 @@ const HTML_LINE = /^ {0,3}(?:<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?\/?>|<!--)/;
 const BLOCK_START = /^ {0,3}(?:#{1,6}(?:\s|$)|>|[-*+]\s|\d{1,9}[.)]\s|\||`{3,}|~{3,}|<)/;
 const LIST_ITEM = /^ *(?:[-*+]|\d{1,9}[.)])\s+(.*)$/;
 const IMAGE_LINE = /^ {0,3}!\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)\s*$/;
-const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+const TABLE_RULE = /^\s*(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/;
 const formatted = (text: string): boolean => parseRuns(text).some(run => run.bold || run.italic || run.code || run.strike || run.href !== undefined);
 
 /** Marks the lines that are inside (or are) a fenced code block, using the same opening and closing rule as `fromMarkdown`. */

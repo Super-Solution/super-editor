@@ -198,8 +198,8 @@ export interface Interaction {
     copy(data: DataTransferLike): boolean;
     cut(data: DataTransferLike): boolean;
     paste(data: DataTransferLike): boolean;
-    /** Uploads image files (paste or drop) with `uploadImage` and inserts them as image blocks. False when there is no image to handle. */
-    pasteFiles(files: ArrayLike<File>): boolean;
+    /** Uploads image files (paste or drop) with `uploadImage` and inserts them as image blocks. False when there is no image to handle (a drop, `dropped: true`, says so instead). */
+    pasteFiles(files: ArrayLike<File>, options?: { dropped?: boolean }): boolean;
     copyToSystem(ids?: readonly string[]): Promise<boolean>;
   };
   readonly shortcuts: ShortcutRegistry<ShortcutContext> & { handleKeyDown(event: KeyEventLike): boolean };
@@ -1029,8 +1029,10 @@ export function createInteraction(editor: Editor, options: InteractionOptions = 
       }
       return pasteBlocks(plan.blocks);
     },
-    pasteFiles(files) {
+    pasteFiles(files, drop) {
       const images = Array.from(files).filter((file) => /^image\/(png|jpe?g|gif|webp|avif)$/i.test(file.type));
+      // A dropped file nothing here takes is said so, instead of the browser opening it in place of the page.
+      if (!images.length && drop?.dropped && files.length && writable()) { notify({ kind: 'info', message: 'Only images can be dropped here.' }); return true; }
       if (!images.length || !writable()) return false;
       const upload = options.uploadImage;
       if (!upload) { notify({ kind: 'error', message: 'Images cannot be added here: this editor has no image upload.' }); return true; }

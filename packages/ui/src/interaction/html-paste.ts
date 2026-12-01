@@ -14,9 +14,14 @@ import type { IdFactory } from './plan.js';
  * handlers, `data:` images and every other element are dropped; their text content is kept where it is visible text.
  */
 const MAX_HTML = 1_000_000;
+/**
+ * Elements nested deeper than this make the browser's own `DOMParser` take quadratic time (40,000 nested `div` cost it 8.6 s,
+ * 150,000, which fits in the 1 MB limit, minutes), and no real page nests this deep: the parser itself stops nesting at 512.
+ */
+const MAX_NESTING = 1_000;
 
 /** What a paste left out or changed. Everything the allow-list drops on purpose (styles, scripts, classes) is not a warning; content a reader might miss is. */
-export type PasteWarningCode = 'blocks-capped' | 'list-items-capped' | 'text-shortened' | 'table-trimmed' | 'image-left-out' | 'link-removed' | 'html-too-large';
+export type PasteWarningCode = 'blocks-capped' | 'list-items-capped' | 'text-shortened' | 'table-trimmed' | 'image-left-out' | 'link-removed' | 'html-too-large' | 'html-too-deep';
 /**
  * One kind of loss with how many times it happened. `message` is the English template (`{count}`, `{limit}` filled from `params`), so a
  * host translates it with `messages` like every other notice, or draws its own from `code` and `params`.
@@ -29,15 +34,28 @@ const WARNING_TEXT: Record<PasteWarningCode, readonly [one: string, other: strin
   'table-trimmed': ['{count} table was cut to the rows and columns that fit.', '{count} tables were cut to the rows and columns that fit.'],
   'image-left-out': ['{count} image was left out: only https images can be pasted.', '{count} images were left out: only https images can be pasted.'],
   'link-removed': ['{count} link was removed because its address is not allowed; its text was kept.', '{count} links were removed because their addresses are not allowed; their text was kept.'],
+  'html-too-deep': ['The pasted formatting is nested more than {limit} levels deep and was ignored; the plain text was used.', 'The pasted formatting is nested more than {limit} levels deep and was ignored; the plain text was used.'],
   'html-too-large': ['The pasted formatting is over {limit} characters and was ignored; the plain text was used.', 'The pasted formatting is over {limit} characters and was ignored; the plain text was used.'],
 };
-const WARNING_LIMITS: Partial<Record<PasteWarningCode, number>> = { 'blocks-capped': LIMITS.blocksPerOperation, 'list-items-capped': LIMITS.listItems, 'html-too-large': MAX_HTML };
+const WARNING_LIMITS: Partial<Record<PasteWarningCode, number>> = { 'blocks-capped': LIMITS.blocksPerOperation, 'list-items-capped': LIMITS.listItems, 'html-too-large': MAX_HTML, 'html-too-deep': MAX_NESTING };
 const warningFor = (code: PasteWarningCode, count: number): PasteWarning => {
   const limit = WARNING_LIMITS[code], [one, other] = WARNING_TEXT[code];
   return { code, count, message: counted(count, one, other), params: { count, ...(limit === undefined ? {} : { limit }) } };
 };
 const SKIP = new Set(['script', 'style', 'template', 'noscript', 'head', 'title', 'meta', 'link', 'iframe', 'object', 'embed', 'svg', 'canvas', 'form', 'button', 'select', 'textarea', 'input']);
+const LISTS: ReadonlySet<string> = new Set(['ul', 'ol']);
 const BLOCKS = new Set(['p', 'div', 'section', 'article', 'main', 'header', 'footer', 'aside', 'nav', 'figure', 'figcaption', 'ul', 'ol', 'li', 'blockquote', 'pre', 'table', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'details', 'summary', 'dl', 'dt', 'dd', 'address', 'fieldset']);
+// Elements that end themselves or are ended by their neighbours (`<p>a<p>b`, `<li>`, `<td>`) or have no end: they do not nest.
+const FLAT = new Set(['p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'thead', 'tbody', 'tfoot', 'colgroup', 'option', 'optgroup', 'rt', 'rp', 'br', 'hr', 'img', 'input', 'meta', 'link', 'area', 'base', 'col', 'embed', 'source', 'track', 'wbr', 'param', 'html', 'head', 'body']);
+/** Does the markup open more than `MAX_NESTING` nested elements? One pass over the text, before anything is parsed. */
+function nestsTooDeep(html: string): boolean {
+  let depth = 0;
+  for (const match of html.matchAll(/<(\/?)([a-z][a-z0-9-]*)(?=[\s/>])/gi)) {
+    if (FLAT.has(match[2]!.toLowerCase())) continue;
+    if (match[1]) { if (depth > 0) depth--; } else if (++depth > MAX_NESTING) return true;
+  }
+  return false;
+}
 type Marks = { bold?: boolean; italic?: boolean; code?: boolean; strike?: boolean; underline?: boolean; highlight?: boolean; href?: string };
 
 const tag = (node: Node): string => node.nodeType === 1 ? (node as Element).tagName.toLowerCase() : '';
@@ -96,7 +114,7 @@ class Walker {
     return url ?? undefined;
   }
   /** Inline content of a node as runs. Block-level children inside are flattened to their text with a space between. */
-  inline(node: Node, marks: Marks = {}, into: InlineRun[] = []): InlineRun[] {
+  inline(node: Node, marks: Marks = {}, into: InlineRun[] = [], skip?: ReadonlySet<string>): InlineRun[] {
     for (const child of Array.from(node.childNodes)) {
       if (child.nodeType === 3) {
         const text = child.nodeValue ?? '';
@@ -105,7 +123,7 @@ class Walker {
       }
       if (child.nodeType !== 1) continue;
       const name = tag(child), element = child as Element;
-      if (SKIP.has(name) || element.hasAttribute('hidden') || /display\s*:\s*none/i.test(element.getAttribute('style') ?? '')) continue;
+      if (SKIP.has(name) || skip?.has(name) || element.hasAttribute('hidden') || /display\s*:\s*none/i.test(element.getAttribute('style') ?? '')) continue;
       if (name === 'br') { into.push({ text: ' ' }); continue; }
       const next: Marks = { ...marks };
       if (name === 'b' || name === 'strong') next.bold = true;
@@ -124,7 +142,7 @@ class Walker {
         if (/text-decoration[^;]*line-through/i.test(style)) next.strike = true;
       }
       if (isBlockElement(child)) into.push({ text: ' ' });
-      this.inline(child, next, into);
+      this.inline(child, next, into, skip);
       if (isBlockElement(child)) into.push({ text: ' ' });
     }
     return into;
@@ -139,10 +157,10 @@ class Walker {
       const name = tag(child);
       if (name === 'ul' || name === 'ol') { this.list(child, Math.min(depth + 1, LIMITS.listIndent), state); continue; }
       if (name !== 'li') continue;
-      const own = child.cloneNode(true) as Element;
-      for (const nested of Array.from(own.querySelectorAll('ul, ol'))) nested.remove();
-      const box = own.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
-      const text = this.plain(own);
+      // The item's own text and checkbox, nested lists left out. Read in place: copying the item (and every list under it) once per item is
+      // quadratic in how deep the lists nest.
+      const box = Array.from(child.querySelectorAll('input[type="checkbox"]')).find((input) => input.closest('ul, ol') === element) as HTMLInputElement | undefined;
+      const text = normalizeRuns(this.inline(child, {}, [], LISTS)).map((run) => run.text).join('');
       if (text && state.items.length >= LIMITS.listItems) this.lose('list-items-capped');
       if (text && state.items.length < LIMITS.listItems) {
         state.items.push(this.clip(text, LIMITS.listItemText)); state.indent.push(depth);
@@ -242,7 +260,11 @@ const defaultParse = (html: string): Document | null => {
 /** Blocks for the HTML flavour of a paste, or `null` when there is no usable structure (plain text then decides). */
 export function htmlToBlocks(html: string | undefined, createId: IdFactory, options: HtmlPasteOptions = {}): BlockInput[] | null {
   if (html && html.length > MAX_HTML) { options.warnings?.push(warningFor('html-too-large', 1)); return null; }
-  if (!html || !/<[a-z][^>]*>/i.test(html)) return null;
+  // An opening tag is `<` and a letter with a `>` after them; searched for, not matched, so a long run of `<a<a<a` costs one pass.
+  if (!html) return null;
+  const open = html.search(/<[a-z]/i);
+  if (open < 0 || html.indexOf('>', open + 2) < 0) return null;
+  if (nestsTooDeep(html)) { options.warnings?.push(warningFor('html-too-deep', 1)); return null; }
   let document: Document | null;
   try { document = (options.parse ?? defaultParse)(html); } catch { return null; }
   if (!document?.body) return null;

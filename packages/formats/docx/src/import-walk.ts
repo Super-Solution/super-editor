@@ -168,7 +168,7 @@ function runFormat(ctx: WalkContext, para: ParagraphState, rPr: XmlElement | und
   const font = merged.font?.toLowerCase();
   if (font && MONO.has(font) && !MONO.has(ctx.baseFont.toLowerCase())) fmt.code = true;
   const extras: string[] = [];
-  if (merged.highlight !== undefined && merged.highlight !== 'none') { const mapped = HIGHLIGHT_NAMES[merged.highlight]; if (mapped) fmt.highlight = mapped; else extras.push('highlight colour'); }
+  if (merged.highlight !== undefined && merged.highlight !== 'none') { const mapped = Object.hasOwn(HIGHLIGHT_NAMES, merged.highlight) ? HIGHLIGHT_NAMES[merged.highlight] : undefined; if (mapped) fmt.highlight = mapped; else extras.push('highlight colour'); }
   else if (direct.shade !== undefined || character.rPr.shade !== undefined) { const fill = direct.shade ?? character.rPr.shade!; const mapped = HIGHLIGHT_FILLS[fill]; if (mapped) fmt.highlight = mapped; else extras.push('shading'); }
   const color = direct.color ?? character.rPr.color;
   if (color !== undefined && !TEXT_COLORS.has(color)) extras.push('text colour');

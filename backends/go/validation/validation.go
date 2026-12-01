@@ -217,12 +217,12 @@ func id(value any, path string) string {
 	return s
 }
 
-func integer(value any, path string, min, max int) int {
+func integer(value any, path string, min, max int64) int64 {
 	f, ok := value.(float64)
 	if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f != math.Floor(f) || math.Abs(f) > maxSafe || f < float64(min) || f > float64(max) {
 		fail(fmt.Sprintf("Expected an integer between %d and %d.", min, max), path, "")
 	}
-	return int(f)
+	return int64(f)
 }
 
 func finite(value any, path string, min, max float64) float64 {

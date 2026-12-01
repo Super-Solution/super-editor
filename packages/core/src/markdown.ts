@@ -2,7 +2,7 @@
 // Copyright 2026 SUPER SOLUTION LABS INC
 import { escapeHeadingText, escapeInline, escapeLineStarts, inlineToPlain, normalizeRuns, plainRuns, runs as parseRuns, runsToMarkdown } from './inline.js';
 import { getOutline, type OutlineItem } from './query.js';
-import { runsOf } from './text.js';
+import { collapseLineBreaks, runsOf } from './text.js';
 import type { Block, BlockContent, BlockInput, ChartSpec, InlineRun, ResearchDocument } from './types.js';
 import { safeUrl } from './validation.js';
 
@@ -13,7 +13,7 @@ function tree(document: ResearchDocument): Tree {
   for (const block of document.blocks) { const siblings = children.get(block.parentId); if (siblings) siblings.push(block); else children.set(block.parentId, [block]); }
   return { document, children, numbers: new Map(document.citations.map((citation, index) => [citation.id, index + 1])) };
 }
-const line = (text: string): string => text.replace(/\s*\r?\n\s*/g, ' ').trim();
+const line = (text: string): string => collapseLineBreaks(text).trim();
 /** Block-level citations that are not already marked inline inside the same block. */
 function blockSources(block: Block): string[] { const inline = new Set(runsOf(block.content)?.map(run => run.citationId)); return block.citationIds.filter(id => !inline.has(id)); }
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -159,14 +159,56 @@ export type FromMarkdownOptions = {
   idPrefix: string;
   /** Container (section or toggle) that receives every block. Default: the top level. */
   parentId?: string | null;
-  /** Read `[^id]` as an inline citation marker (the citation must exist when you apply the blocks). Default true; false keeps the text. */
-  citationMarkers?: boolean;
+  /**
+   * Read `[^id]` as an inline citation marker (the citation must exist when you apply the blocks). Default true; false keeps the text.
+   * A list of citation ids reads only those as markers and keeps any other `[^id]` as text, so a file with footnotes that are not
+   * citations of this document imports instead of being refused whole.
+   */
+  citationMarkers?: boolean | readonly string[];
 };
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/;
-const HEADING = /^ {0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
+// `^ {0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$` as one regex backtracks quadratically on a line with a long run of whitespace
+// (20,000 spaces cost two seconds). `headingParts` does the same in one pass; the regex stays only for lines holding a line
+// terminator the one pass does not model, and only while they are short.
+const HEADING_SLOW = /^ {0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
+const HEADING_SLOW_MAX = 2000;
+const HEADING_ODD_TERMINATOR = /[\r\u2028\u2029]/;
+const HEADING_OPEN = /^ {0,3}(#{1,6})(?=\s|$)/;
+const isSpace = (c: string): boolean => /\s/.test(c);
+
+/** The hashes and the text of an ATX heading line, or null when the line is not one. */
+export function headingParts(line: string): { hashes: string; text: string | undefined } | null {
+  if (HEADING_ODD_TERMINATOR.test(line)) {
+    if (line.length > HEADING_SLOW_MAX) return null;
+    const m = HEADING_SLOW.exec(line);
+    return m ? { hashes: m[1]!, text: m[2] } : null;
+  }
+  const open = HEADING_OPEN.exec(line);
+  if (!open) return null;
+  let from = open[0].length;
+  if (from === line.length) return { hashes: open[1]!, text: undefined };
+  while (from < line.length && isSpace(line[from]!)) from += 1;
+  // The text ends before trailing whitespace and, when the hashes are set off by whitespace, before those closing hashes.
+  let end = line.length;
+  while (end > from && isSpace(line[end - 1]!)) end -= 1;
+  let hashes = end;
+  while (hashes > from && line[hashes - 1] === '#') hashes -= 1;
+  if (hashes < end && hashes > from && isSpace(line[hashes - 1]!)) {
+    end = hashes;
+    while (end > from && isSpace(line[end - 1]!)) end -= 1;
+  }
+  return { hashes: open[1]!, text: line.slice(from, end) };
+}
+/** The row without its hard-break mark (two or more spaces, or one backslash, at its end), or undefined when it has none. A loop, not a pattern: a pattern for a run of spaces at the end takes time that grows with the square of the run. */
+function withoutHardBreak(row: string): string | undefined {
+  if (row.endsWith('\\')) return row.slice(0, -1);
+  let end = row.length;
+  while (end > 0 && row[end - 1] === ' ') end--;
+  return row.length - end >= 2 ? row.slice(0, end) : undefined;
+}
 const BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/;
-const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+const TABLE_RULE = /^\s*(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/;
 const IMAGE = /^!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)\s*$/;
 const FOOTNOTE_DEFINITION = /^\[\^[^\]]+\]:\s/;
 
@@ -196,7 +238,10 @@ export function fromMarkdown(markdown: string, options: FromMarkdownOptions): Bl
   const emit = (content: BlockContent): void => { result.push({ id: `${options.idPrefix}-${result.length + 1}`, parentId, content, citationIds: [] }); };
   const inline = (text: string) => {
     const parsed = parseRuns(text);
-    return options.citationMarkers === false ? normalizeRuns(parsed.map(run => run.citationId !== undefined && run.text === '' ? { text: `[^${run.citationId}]` } : run)) : parsed;
+    const markers = options.citationMarkers;
+    if (markers === false) return normalizeRuns(parsed.map(run => run.citationId !== undefined && run.text === '' ? { text: `[^${run.citationId}]` } : run));
+    if (Array.isArray(markers)) { const known = new Set<string>(markers); return normalizeRuns(parsed.map(run => run.citationId !== undefined && run.text === '' && !known.has(run.citationId) ? { text: `[^${run.citationId}]` } : run)); }
+    return parsed;
   };
   let index = 0;
   while (index < lines.length) {
@@ -208,8 +253,8 @@ export function fromMarkdown(markdown: string, options: FromMarkdownOptions): Bl
       while (index < lines.length && !new RegExp(`^ {0,3}${marker[0] === '`' ? '`' : '~'}{${marker.length},}\\s*$`).test(lines[index]!)) body.push(lines[index++]!);
       index++; emit({ type: 'code', language: /^[A-Za-z0-9+#._-]*$/.test(fenced[2]!) ? fenced[2]!.slice(0, 40) : '', text: body.join('\n') }); continue;
     }
-    const heading = HEADING.exec(text);
-    if (heading) { emit({ type: 'heading', level: Math.min(3, heading[1]!.length) as 1 | 2 | 3, text: inlineToPlain(heading[2] ?? '') }); index++; continue; }
+    const heading = headingParts(text);
+    if (heading) { emit({ type: 'heading', level: Math.min(3, heading.hashes.length) as 1 | 2 | 3, text: inlineToPlain(heading.text ?? '') }); index++; continue; }
     const rule = BREAK.exec(text);
     if (rule) { emit({ type: rule[1] === '*' ? 'pageBreak' : 'divider' }); index++; continue; }
     if (/^\s*\[\[?toc\]\]?\s*$/i.test(text)) { emit({ type: 'toc' }); index++; continue; }
@@ -271,8 +316,8 @@ export function fromMarkdown(markdown: string, options: FromMarkdownOptions): Bl
     const body: string[] = [];
     while (index < lines.length && lines[index]!.trim() && (body.length === 0 || !startsBlock(lines[index]!, lines[index + 1]))) body.push(lines[index++]!);
     const joined = body.map((row, position) => {
-      const last = position === body.length - 1, trimmed = row.replace(/^\s+/, '');
-      return !last && /( {2,}|\\)$/.test(row) ? `${trimmed.replace(/( {2,}|\\)$/, '')}\n` : last ? trimmed.trimEnd() : `${trimmed.trimEnd()} `;
+      const last = position === body.length - 1, trimmed = row.replace(/^\s+/, ''), cut = last ? undefined : withoutHardBreak(row);
+      return cut !== undefined ? `${cut.replace(/^\s+/, '')}\n` : last ? trimmed.trimEnd() : `${trimmed.trimEnd()} `;
     }).join('');
     if (FOOTNOTE_DEFINITION.test(body[0]!)) emit({ type: 'paragraph', runs: plainRuns(joined) }); else if (joined.trim()) emit({ type: 'paragraph', runs: inline(joined) });
   }
@@ -307,12 +352,12 @@ export function toHTML(document: ResearchDocument, options: HtmlOptions = {}): s
     if (run.bold) html = `<strong>${html}</strong>`;
     if (run.strike) html = `<s>${html}</s>`;
     if (run.underline) html = `<u>${html}</u>`;
-    if (run.highlight) html = `<mark data-highlight="${run.highlight}">${html}</mark>`;
+    if (run.highlight) html = `<mark data-highlight="${escapeHtml(String(run.highlight))}">${html}</mark>`;
     if (run.href) html = link(run.href, html);
     return html + (run.citationId === undefined ? '' : marker(run.citationId));
   }).join('');
   const table = (head: string[], rows: string[][], extra: { caption?: string; align?: readonly string[]; headerColumn?: boolean; omitted?: number } = {}): string => {
-    const style = (column: number): string => extra.align?.[column] && extra.align[column] !== 'left' ? ` style="text-align:${extra.align[column]}"` : '';
+    const style = (column: number): string => extra.align?.[column] && extra.align[column] !== 'left' ? ` style="text-align:${escapeHtml(String(extra.align[column]))}"` : '';
     return `<table>${extra.caption ? `<caption>${text(extra.caption)}</caption>` : ''}<thead><tr>${head.map((cell, column) => `<th scope="col"${style(column)}>${text(cell)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map((cell, column) => column === 0 && extra.headerColumn ? `<th scope="row"${style(column)}>${text(cell)}</th>` : `<td${style(column)}>${text(cell)}</td>`).join('')}</tr>`).join('')}${extra.omitted ? `<tr><td colspan="${head.length}">… ${extra.omitted} more rows omitted</td></tr>` : ''}</tbody></table>`;
   };
   const list = (content: Content<'list'>): string => {
@@ -332,7 +377,7 @@ export function toHTML(document: ResearchDocument, options: HtmlOptions = {}): s
     switch (content.type) {
       case 'section': html = `<section${id}><h2>${text(content.title)}</h2>${kids}</section>`; break;
       case 'toggle': html = `<details${id}${content.open ? ' open' : ''}><summary>${text(content.title)}</summary>${kids}</details>`; break;
-      case 'heading': html = `<h${content.level}${id}>${text(content.text)}</h${content.level}>`; break;
+      case 'heading': { const level = Math.min(6, Math.max(1, Math.trunc(Number(content.level)) || 2)); html = `<h${level}${id}>${text(content.text)}</h${level}>`; break; }
       case 'paragraph': html = `<p${id}>${runsHtml(content.runs)}</p>`; break;
       case 'list': html = list(content).replace(/^<(ol|ul)/, `<$1${id}`); break;
       case 'table': html = table(content.columns, content.rows, { ...(content.caption ? { caption: content.caption } : {}), ...(content.align ? { align: content.align } : {}), ...(content.headerColumn ? { headerColumn: true } : {}) }).replace(/^<table/, `<table${id}`); break;
@@ -344,15 +389,15 @@ export function toHTML(document: ResearchDocument, options: HtmlOptions = {}): s
       case 'card': html = `<figure${id} class="card" data-kind="${escapeHtml(content.kind)}">${content.title ? `<figcaption>${text(content.title)}</figcaption>` : ''}<p>${text(content.alt)}</p></figure>`; break;
       case 'timestamp': html = `<p${id}><time datetime="${escapeHtml(content.at)}">${text(content.label)}: ${escapeHtml(content.at)}</time></p>`; break;
       case 'quote': html = `<blockquote${id}>${runsHtml(content.runs)}${content.attribution ? `<footer>— ${text(content.attribution)}</footer>` : ''}</blockquote>`; break;
-      case 'callout': html = `<aside${id} class="callout" data-tone="${content.tone}" role="note">${content.title ? `<strong>${text(content.title)}</strong>` : ''}<p>${runsHtml(content.runs)}</p></aside>`; break;
+      case 'callout': html = `<aside${id} class="callout" data-tone="${escapeHtml(String(content.tone))}" role="note">${content.title ? `<strong>${text(content.title)}</strong>` : ''}<p>${runsHtml(content.runs)}</p></aside>`; break;
       case 'code': html = `<pre${id}><code${content.language ? ` class="language-${escapeHtml(content.language)}"` : ''}>${escapeHtml(content.text)}</code></pre>`; break;
       case 'divider': html = `<hr${id}>`; break;
       case 'pageBreak': html = `<hr${id} class="page-break">`; break;
       case 'image': {
         const safe = safeUrl(content.url, { httpsOnly: true });
-        html = `<figure${id} class="image width-${content.width ?? 'normal'}">${safe ? `<img src="${escapeHtml(safe)}" alt="${escapeHtml(content.alt)}" loading="lazy" referrerpolicy="no-referrer">` : text(content.alt)}${content.caption ? `<figcaption>${text(content.caption)}</figcaption>` : ''}</figure>`; break;
+        html = `<figure${id} class="image width-${escapeHtml(String(content.width ?? 'normal'))}">${safe ? `<img src="${escapeHtml(safe)}" alt="${escapeHtml(content.alt)}" loading="lazy" referrerpolicy="no-referrer">` : text(content.alt)}${content.caption ? `<figcaption>${text(content.caption)}</figcaption>` : ''}</figure>`; break;
       }
-      case 'metrics': html = `<dl${id} class="metrics">${content.items.map(item => `<div class="metric"${item.tone ? ` data-tone="${item.tone}"` : ''}><dt>${text(item.label)}</dt><dd>${text(item.value)}${item.change === undefined ? '' : ` <span class="change">${escapeHtml(percent(item.change))}</span>`}</dd>${item.hint ? `<dd class="hint">${text(item.hint)}</dd>` : ''}</div>`).join('')}</dl>`; break;
+      case 'metrics': html = `<dl${id} class="metrics">${content.items.map(item => `<div class="metric"${item.tone ? ` data-tone="${escapeHtml(String(item.tone))}"` : ''}><dt>${text(item.label)}</dt><dd>${text(item.value)}${item.change === undefined ? '' : ` <span class="change">${escapeHtml(percent(item.change))}</span>`}</dd>${item.hint ? `<dd class="hint">${text(item.hint)}</dd>` : ''}</div>`).join('')}</dl>`; break;
       case 'toc': html = `<nav${id} class="toc" aria-label="Table of contents">${outline(getOutline(document))}</nav>`; break;
     }
     const sources = blockSources(block);

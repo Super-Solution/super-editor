@@ -19,7 +19,7 @@ backends/go, backends/python  the full core, read side and HTTP server in Go and
 
 ## Status and licensing
 
-Version `0.9.0`. The repository history and version numbers were reset on 2026-11-07; earlier prerelease versions on npm are superseded. `npm run release:check` and the docs tests fail if this number drifts from `package.json`.
+Version `0.9.1`. The repository history and version numbers were reset on 2026-11-07; earlier prerelease versions on npm are superseded. `npm run release:check` and the docs tests fail if this number drifts from `package.json`.
 
 Super Editor is **dual-licensed** by SUPER SOLUTION LABS INC:
 
@@ -39,7 +39,7 @@ The chat plugin is built on the published `@supersolutions/super-protocol` contr
 Node.js 22+ is required (validated on Node 24).
 
 ```sh
-npm ci --ignore-scripts   # needs @supersolutions/super-protocol on npm; until it is published see docs/RELEASING.md
+npm ci --ignore-scripts   # installs @supersolutions/super-protocol from npm (the chat plugin pins it)
 npm run check
 npm run build:demo
 npm run example

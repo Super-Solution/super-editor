@@ -720,10 +720,30 @@ func parens(url string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(url, "(", "%28"), ")", "%29")
 }
 
+// italicMark: `*a***b**` reads back as one italic run holding "a**b"; underscores keep the two apart when no letter comes before.
+func italicMark(r Run, list []Run, position int, trail string, out []string, lead string) string {
+	if r.Bold || trail != "" || r.HasCitation || position+1 >= len(list) {
+		return "*"
+	}
+	next := list[position+1]
+	if !(next.Bold || next.Italic) || next.Href != "" || next.Text == "" || len(jsTrimLeft(next.Text)) != len(next.Text) {
+		return "*"
+	}
+	before := lead
+	if before == "" && len(out) > 0 {
+		before = out[len(out)-1]
+	}
+	if last, _ := utf8.DecodeLastRuneInString(before); before != "" && (unicode.IsLetter(last) || unicode.IsNumber(last)) {
+		return "*"
+	}
+	return "_"
+}
+
 // RunsToMarkdown serializes runs. Underline and highlight have no markdown form and are dropped.
 func RunsToMarkdown(input []Run) string {
-	var out strings.Builder
-	for _, r := range NormalizeRuns(input) {
+	var out []string
+	list := NormalizeRuns(input)
+	for position, r := range list {
 		if r.Text != "" {
 			core := jsTrim(r.Text)
 			lead, trail := "", ""
@@ -732,6 +752,14 @@ func RunsToMarkdown(input []Run) string {
 				trail = r.Text[len(jsTrimRight(r.Text)):]
 			} else {
 				lead = r.Text
+			}
+			// A code run of only whitespace keeps it inside the backticks; moved outside, it would leave an empty `` that reads back as text.
+			if r.Code && core == "" && !strings.Contains(r.Text, "\n") {
+				out = append(out, "`"+r.Text+"`")
+				if r.HasCitation {
+					out = append(out, "[^"+r.CitationID+"]")
+				}
+				continue
 			}
 			var inner string
 			if r.Code {
@@ -749,20 +777,28 @@ func RunsToMarkdown(input []Run) string {
 				case r.Bold:
 					inner = "**" + inner + "**"
 				case r.Italic:
-					inner = "*" + inner + "*"
+					mark := italicMark(r, list, position, trail, out, lead)
+					inner = mark + inner + mark
 				}
 				if r.Href != "" {
 					inner = "[" + inner + "](" + parens(r.Href) + ")"
 				}
 			}
-			out.WriteString(hardBreaks(lead) + inner + hardBreaks(trail))
+			if core == "" {
+				inner = ""
+			}
+			// A "!" right before a link would read back as image syntax and lose the "!".
+			if r.Href != "" && core != "" && lead == "" && len(out) > 0 && strings.HasSuffix(out[len(out)-1], "!") {
+				out[len(out)-1] = strings.TrimSuffix(out[len(out)-1], "!") + `\!`
+			}
+			out = append(out, hardBreaks(lead)+inner+hardBreaks(trail))
 		}
 		if r.HasCitation {
-			out.WriteString("[^" + r.CitationID + "]")
+			out = append(out, "[^"+r.CitationID+"]")
 		}
 	}
 	// A blank line ends a paragraph in Markdown: consecutive line breaks collapse into one hard break.
-	return blankLines.ReplaceAllString(out.String(), "\n")
+	return blankLines.ReplaceAllString(strings.Join(out, ""), "\n")
 }
 
 var blankLines = regexp.MustCompile(`\n(?:[ \t]*\n)+`)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -274,6 +276,20 @@ test('markdown round trip keeps the structure and text of the supported blocks',
   assert.deepEqual(strip(back), strip(source.blocks));
 });
 
+test('toHTML stays inert for a document that was never validated (hostile enum-like fields)', () => {
+  const evil = '"><img src=x onerror=alert(1)>';
+  const current = editor();
+  ok(transaction(current, human).insert([b.heading('h1', 1, 'H'), b.paragraph('p1', 'text'), b.callout('c1', 'note', 'x')]).commit());
+  const doc = JSON.parse(JSON.stringify(current.getSnapshot()));
+  doc.blocks[0].content.level = evil;
+  doc.blocks[1].content.runs[0].highlight = evil;
+  doc.blocks[2].content.tone = evil;
+  const html = toHTML(doc);
+  assert.equal(html.includes('<img'), false);
+  assert.match(html, /<h2 id="h1">H<\/h2>/);
+  assert.match(html, /data-highlight="&quot;&gt;&lt;img/);
+});
+
 test('toHTML is escaped, static and complete: details, tables, lists, charts, sources and standalone documents', () => {
   const html = toHTML(everything().getSnapshot());
   assert.match(html, /^<article class="se-document" data-document-id="report">\n<h1>Weekly \*research\* report<\/h1>/);
@@ -457,4 +473,59 @@ test('an unpaired surrogate is refused with an explicit error, never replaced, w
   bad(replaced, 'validation');
   assert.equal(JSON.stringify(current.getSnapshot().blocks.map(block => block.id)), '["p2"]');
   assert.equal(current.getSnapshot().revision, before.revision + 1, 'only the valid insert was committed');
+});
+
+test('a code run of only whitespace survives a Markdown round trip instead of leaving an empty ``', () => {
+  for (const text of [' ', '  ', '\t']) {
+    const markdown = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: [{ text: 'a' }, { text, code: true }, { text: 'b' }] }, citationIds: [] }]).getSnapshot(), { title: false });
+    assert.ok(!markdown.includes('``'), JSON.stringify(markdown));
+    assert.deepEqual(fromMarkdown(markdown, { idPrefix: 'x' })[0]?.content, { type: 'paragraph', runs: [{ text: 'a' }, { text, code: true }, { text: 'b' }] });
+  }
+});
+
+test('a "!" right before a link is not read back as image syntax', () => {
+  for (const before of ['!', 'wow!', 'a\\!']) {
+    const written = [{ text: before }, { text: 'i', href: 'https://example.com/y' }];
+    const markdown = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: written }, citationIds: [] }]).getSnapshot(), { title: false });
+    assert.deepEqual(fromMarkdown(markdown, { idPrefix: 'x' })[0]?.content, { type: 'paragraph', runs: written }, markdown);
+  }
+});
+
+test('an italic run directly before a bold run reads back as two runs', () => {
+  for (const [before, second] of [['', { bold: true }], ['w ', { bold: true, italic: true }], ['(', { italic: true, strike: true }]] as const) {
+    const written = [...(before ? [{ text: before }] : []), { text: 'a', italic: true }, { text: 'b', ...second }];
+    const markdown = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: written }, citationIds: [] }]).getSnapshot(), { title: false });
+    const back = fromMarkdown(markdown, { idPrefix: 'x' })[0]?.content;
+    assert.deepEqual(back && 'runs' in back ? back.runs : undefined, written, markdown);
+  }
+});
+
+test('a line of spaces is read and written in linear time, not quadratic', () => {
+  // 200,000 spaces took minutes with the old table-rule patterns (80,000 took six seconds); now a few milliseconds. A text run
+  // holds at most 100,000 characters, so the writing side is tried at 99,000.
+  const spaces = ' '.repeat(200_000);
+  const started = Date.now();
+  fromMarkdown(`a|b\n${spaces}x\n`, { idPrefix: 'x' });
+  fromMarkdown(`a|b\n${spaces}|\n`, { idPrefix: 'x' });
+  const written = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: [{ text: `${spaces.slice(0, 99_000)}|` }] }, citationIds: [] }]).getSnapshot(), { title: false });
+  assert.ok(written.length > 0);
+  assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
+});
+
+test('a table delimiter row still makes a table, and its look-alike in text is still escaped', () => {
+  const blocks = fromMarkdown('a | b\n--- | :-:\nc | d\n', { idPrefix: 'x' });
+  assert.equal(blocks[0]?.content.type, 'table');
+  const written = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: [{ text: 'x' }, { text: '\n' }, { text: '| --- | --- |' }] }, citationIds: [] }]).getSnapshot(), { title: false });
+  const back = fromMarkdown(written, { idPrefix: 'x' });
+  assert.ok(back.every((block) => block.content.type !== 'table'), written);
+});
+
+test('a paragraph line with a long run of spaces in it is read in linear time, and a hard break still breaks', () => {
+  const started = Date.now();
+  fromMarkdown(`a${' '.repeat(200_000)}x\nnext`, { idPrefix: 'x' });
+  assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+  for (const [markdown, text] of [['one  \ntwo', 'one\ntwo'], ['one\\\ntwo', 'one\ntwo'], ['one \ntwo', 'one two'], ['   one    \n   two', 'one\ntwo']] as const) {
+    const content = fromMarkdown(markdown, { idPrefix: 'x' })[0]?.content;
+    assert.equal(content && 'runs' in content ? content.runs.map((run) => run.text).join('') : undefined, text, JSON.stringify(markdown));
+  }
 });

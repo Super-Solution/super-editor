@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, createEditor, RETIRED_LIMIT, RETIRED_WARNING, validateDocument } from '../packages/core/src/index.js';

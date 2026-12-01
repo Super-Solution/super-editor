@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 /*
  * Regressions a real host app hit when it adopted the editor: a stylesheet collision, unreadable heat-map labels, overlays trapped by an
  * ancestor's containment, and a CSS reset that stripped the document's own styles.
