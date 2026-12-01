@@ -260,7 +260,10 @@ const defaultParse = (html: string): Document | null => {
 /** Blocks for the HTML flavour of a paste, or `null` when there is no usable structure (plain text then decides). */
 export function htmlToBlocks(html: string | undefined, createId: IdFactory, options: HtmlPasteOptions = {}): BlockInput[] | null {
   if (html && html.length > MAX_HTML) { options.warnings?.push(warningFor('html-too-large', 1)); return null; }
-  if (!html || !/<[a-z][^>]*>/i.test(html)) return null;
+  // An opening tag is `<` and a letter with a `>` after them; searched for, not matched, so a long run of `<a<a<a` costs one pass.
+  if (!html) return null;
+  const open = html.search(/<[a-z]/i);
+  if (open < 0 || html.indexOf('>', open + 2) < 0) return null;
   if (nestsTooDeep(html)) { options.warnings?.push(warningFor('html-too-deep', 1)); return null; }
   let document: Document | null;
   try { document = (options.parse ?? defaultParse)(html); } catch { return null; }

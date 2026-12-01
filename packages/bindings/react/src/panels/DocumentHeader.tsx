@@ -68,7 +68,7 @@ export function DocumentHeader({ document, editor, actor = defaultActor, onTitle
     <div className="se-doc-header-main">
       {canEdit
         ? <h1 className="se-doc-title"><textarea ref={field} id={inputId} className="se-doc-title-input" rows={1} value={draft} maxLength={LIMITS.title} placeholder={labels.header.titlePlaceholder} aria-label={labels.header.titleLabel} spellCheck
-          onFocus={() => { focused.current = true; }} onChange={(event) => setDraft(event.target.value.replace(/\s*[\r\n]+\s*/g, ' '))} onBlur={commit}
+          onFocus={() => { focused.current = true; }} onChange={(event) => setDraft(event.target.value.replace(/\s+/g, (run) => (/[\r\n]/.test(run) ? ' ' : run)))} onBlur={commit}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); (event.target as HTMLTextAreaElement).blur(); } else if (event.key === 'Escape') { cancelled.current = true; setDraft(document.title); (event.target as HTMLTextAreaElement).blur(); cancelled.current = false; } }} /></h1>
         : <h1 className="se-doc-title">{document.title || labels.header.titlePlaceholder}</h1>}
       <p className="se-doc-meta">

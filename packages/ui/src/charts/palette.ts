@@ -120,7 +120,7 @@ export function parseColor(value: string | null | undefined): string | null {
   }
   const call = /^(rgba?|hsla?|oklch|oklab)\(([^)]*)\)$/.exec(text);
   if (!call) return null;
-  const parts = call[2]!.replace(/\s*\/.*$/, '').split(/[\s,]+/).filter(Boolean);
+  const parts = call[2]!.replace(/\/.*$/, '').split(/[\s,]+/).filter(Boolean);
   if (parts.length < 3 || parts.length > 4 || parts.some((part) => /[a-z]{2,}/.test(part.replace(/deg|rad|turn|grad/, '')))) return null;
   const [p0, p1, p2] = parts as [string, string, string];
   let rgb: [number, number, number];

@@ -199,6 +199,13 @@ export function headingParts(line: string): { hashes: string; text: string | und
   }
   return { hashes: open[1]!, text: line.slice(from, end) };
 }
+/** The row without its hard-break mark (two or more spaces, or one backslash, at its end), or undefined when it has none. A loop, not a pattern: a pattern for a run of spaces at the end takes time that grows with the square of the run. */
+function withoutHardBreak(row: string): string | undefined {
+  if (row.endsWith('\\')) return row.slice(0, -1);
+  let end = row.length;
+  while (end > 0 && row[end - 1] === ' ') end--;
+  return row.length - end >= 2 ? row.slice(0, end) : undefined;
+}
 const BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 const TABLE_RULE = /^\s*(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/;
@@ -309,8 +316,8 @@ export function fromMarkdown(markdown: string, options: FromMarkdownOptions): Bl
     const body: string[] = [];
     while (index < lines.length && lines[index]!.trim() && (body.length === 0 || !startsBlock(lines[index]!, lines[index + 1]))) body.push(lines[index++]!);
     const joined = body.map((row, position) => {
-      const last = position === body.length - 1, trimmed = row.replace(/^\s+/, '');
-      return !last && /( {2,}|\\)$/.test(row) ? `${trimmed.replace(/( {2,}|\\)$/, '')}\n` : last ? trimmed.trimEnd() : `${trimmed.trimEnd()} `;
+      const last = position === body.length - 1, trimmed = row.replace(/^\s+/, ''), cut = last ? undefined : withoutHardBreak(row);
+      return cut !== undefined ? `${cut.replace(/^\s+/, '')}\n` : last ? trimmed.trimEnd() : `${trimmed.trimEnd()} `;
     }).join('');
     if (FOOTNOTE_DEFINITION.test(body[0]!)) emit({ type: 'paragraph', runs: plainRuns(joined) }); else if (joined.trim()) emit({ type: 'paragraph', runs: inline(joined) });
   }

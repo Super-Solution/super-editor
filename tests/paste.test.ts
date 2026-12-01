@@ -193,3 +193,13 @@ test('HTML paste does not hand the browser markup nested far deeper than any pag
   // Closing tags bring the depth back, so a long document of siblings is not nested either.
   assert.equal(warningsOf('<div><span>a</span></div>'.repeat(5_000)).codes.includes('html-too-deep:1'), false);
 });
+
+test('HTML paste with no complete tag is refused in one pass, however long', () => {
+  // A pattern for "<, a letter, anything, >" took time that grew with the square of the length on `<a<a<a…` (about a minute at 1 MB).
+  const started = Date.now();
+  assert.equal(htmlToBlocks('<a'.repeat(450_000), ids, { parse }), null);
+  assert.equal(htmlToBlocks('<'.repeat(900_000) + 'a', ids, { parse }), null);
+  assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+  assert.deepEqual(htmlToBlocks('<p>hi</p>', ids, { parse })?.map((block) => block.content.type), ['paragraph']);
+  assert.equal(htmlToBlocks('a <b and c', ids, { parse }), null);
+});

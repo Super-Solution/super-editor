@@ -517,3 +517,13 @@ test('a table delimiter row still makes a table, and its look-alike in text is s
   const back = fromMarkdown(written, { idPrefix: 'x' });
   assert.ok(back.every((block) => block.content.type !== 'table'), written);
 });
+
+test('a paragraph line with a long run of spaces in it is read in linear time, and a hard break still breaks', () => {
+  const started = Date.now();
+  fromMarkdown(`a${' '.repeat(200_000)}x\nnext`, { idPrefix: 'x' });
+  assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+  for (const [markdown, text] of [['one  \ntwo', 'one\ntwo'], ['one\\\ntwo', 'one\ntwo'], ['one \ntwo', 'one two'], ['   one    \n   two', 'one\ntwo']] as const) {
+    const content = fromMarkdown(markdown, { idPrefix: 'x' })[0]?.content;
+    assert.equal(content && 'runs' in content ? content.runs.map((run) => run.text).join('') : undefined, text, JSON.stringify(markdown));
+  }
+});
