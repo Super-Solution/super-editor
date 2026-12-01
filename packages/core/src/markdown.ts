@@ -345,12 +345,12 @@ export function toHTML(document: ResearchDocument, options: HtmlOptions = {}): s
     if (run.bold) html = `<strong>${html}</strong>`;
     if (run.strike) html = `<s>${html}</s>`;
     if (run.underline) html = `<u>${html}</u>`;
-    if (run.highlight) html = `<mark data-highlight="${run.highlight}">${html}</mark>`;
+    if (run.highlight) html = `<mark data-highlight="${escapeHtml(String(run.highlight))}">${html}</mark>`;
     if (run.href) html = link(run.href, html);
     return html + (run.citationId === undefined ? '' : marker(run.citationId));
   }).join('');
   const table = (head: string[], rows: string[][], extra: { caption?: string; align?: readonly string[]; headerColumn?: boolean; omitted?: number } = {}): string => {
-    const style = (column: number): string => extra.align?.[column] && extra.align[column] !== 'left' ? ` style="text-align:${extra.align[column]}"` : '';
+    const style = (column: number): string => extra.align?.[column] && extra.align[column] !== 'left' ? ` style="text-align:${escapeHtml(String(extra.align[column]))}"` : '';
     return `<table>${extra.caption ? `<caption>${text(extra.caption)}</caption>` : ''}<thead><tr>${head.map((cell, column) => `<th scope="col"${style(column)}>${text(cell)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map((cell, column) => column === 0 && extra.headerColumn ? `<th scope="row"${style(column)}>${text(cell)}</th>` : `<td${style(column)}>${text(cell)}</td>`).join('')}</tr>`).join('')}${extra.omitted ? `<tr><td colspan="${head.length}">… ${extra.omitted} more rows omitted</td></tr>` : ''}</tbody></table>`;
   };
   const list = (content: Content<'list'>): string => {
@@ -370,7 +370,7 @@ export function toHTML(document: ResearchDocument, options: HtmlOptions = {}): s
     switch (content.type) {
       case 'section': html = `<section${id}><h2>${text(content.title)}</h2>${kids}</section>`; break;
       case 'toggle': html = `<details${id}${content.open ? ' open' : ''}><summary>${text(content.title)}</summary>${kids}</details>`; break;
-      case 'heading': html = `<h${content.level}${id}>${text(content.text)}</h${content.level}>`; break;
+      case 'heading': { const level = Math.min(6, Math.max(1, Math.trunc(Number(content.level)) || 2)); html = `<h${level}${id}>${text(content.text)}</h${level}>`; break; }
       case 'paragraph': html = `<p${id}>${runsHtml(content.runs)}</p>`; break;
       case 'list': html = list(content).replace(/^<(ol|ul)/, `<$1${id}`); break;
       case 'table': html = table(content.columns, content.rows, { ...(content.caption ? { caption: content.caption } : {}), ...(content.align ? { align: content.align } : {}), ...(content.headerColumn ? { headerColumn: true } : {}) }).replace(/^<table/, `<table${id}`); break;
@@ -382,15 +382,15 @@ export function toHTML(document: ResearchDocument, options: HtmlOptions = {}): s
       case 'card': html = `<figure${id} class="card" data-kind="${escapeHtml(content.kind)}">${content.title ? `<figcaption>${text(content.title)}</figcaption>` : ''}<p>${text(content.alt)}</p></figure>`; break;
       case 'timestamp': html = `<p${id}><time datetime="${escapeHtml(content.at)}">${text(content.label)}: ${escapeHtml(content.at)}</time></p>`; break;
       case 'quote': html = `<blockquote${id}>${runsHtml(content.runs)}${content.attribution ? `<footer>— ${text(content.attribution)}</footer>` : ''}</blockquote>`; break;
-      case 'callout': html = `<aside${id} class="callout" data-tone="${content.tone}" role="note">${content.title ? `<strong>${text(content.title)}</strong>` : ''}<p>${runsHtml(content.runs)}</p></aside>`; break;
+      case 'callout': html = `<aside${id} class="callout" data-tone="${escapeHtml(String(content.tone))}" role="note">${content.title ? `<strong>${text(content.title)}</strong>` : ''}<p>${runsHtml(content.runs)}</p></aside>`; break;
       case 'code': html = `<pre${id}><code${content.language ? ` class="language-${escapeHtml(content.language)}"` : ''}>${escapeHtml(content.text)}</code></pre>`; break;
       case 'divider': html = `<hr${id}>`; break;
       case 'pageBreak': html = `<hr${id} class="page-break">`; break;
       case 'image': {
         const safe = safeUrl(content.url, { httpsOnly: true });
-        html = `<figure${id} class="image width-${content.width ?? 'normal'}">${safe ? `<img src="${escapeHtml(safe)}" alt="${escapeHtml(content.alt)}" loading="lazy" referrerpolicy="no-referrer">` : text(content.alt)}${content.caption ? `<figcaption>${text(content.caption)}</figcaption>` : ''}</figure>`; break;
+        html = `<figure${id} class="image width-${escapeHtml(String(content.width ?? 'normal'))}">${safe ? `<img src="${escapeHtml(safe)}" alt="${escapeHtml(content.alt)}" loading="lazy" referrerpolicy="no-referrer">` : text(content.alt)}${content.caption ? `<figcaption>${text(content.caption)}</figcaption>` : ''}</figure>`; break;
       }
-      case 'metrics': html = `<dl${id} class="metrics">${content.items.map(item => `<div class="metric"${item.tone ? ` data-tone="${item.tone}"` : ''}><dt>${text(item.label)}</dt><dd>${text(item.value)}${item.change === undefined ? '' : ` <span class="change">${escapeHtml(percent(item.change))}</span>`}</dd>${item.hint ? `<dd class="hint">${text(item.hint)}</dd>` : ''}</div>`).join('')}</dl>`; break;
+      case 'metrics': html = `<dl${id} class="metrics">${content.items.map(item => `<div class="metric"${item.tone ? ` data-tone="${escapeHtml(String(item.tone))}"` : ''}><dt>${text(item.label)}</dt><dd>${text(item.value)}${item.change === undefined ? '' : ` <span class="change">${escapeHtml(percent(item.change))}</span>`}</dd>${item.hint ? `<dd class="hint">${text(item.hint)}</dd>` : ''}</div>`).join('')}</dl>`; break;
       case 'toc': html = `<nav${id} class="toc" aria-label="Table of contents">${outline(getOutline(document))}</nav>`; break;
     }
     const sources = blockSources(block);

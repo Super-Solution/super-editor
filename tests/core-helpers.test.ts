@@ -274,6 +274,20 @@ test('markdown round trip keeps the structure and text of the supported blocks',
   assert.deepEqual(strip(back), strip(source.blocks));
 });
 
+test('toHTML stays inert for a document that was never validated (hostile enum-like fields)', () => {
+  const evil = '"><img src=x onerror=alert(1)>';
+  const current = editor();
+  ok(transaction(current, human).insert([b.heading('h1', 1, 'H'), b.paragraph('p1', 'text'), b.callout('c1', 'note', 'x')]).commit());
+  const doc = JSON.parse(JSON.stringify(current.getSnapshot()));
+  doc.blocks[0].content.level = evil;
+  doc.blocks[1].content.runs[0].highlight = evil;
+  doc.blocks[2].content.tone = evil;
+  const html = toHTML(doc);
+  assert.equal(html.includes('<img'), false);
+  assert.match(html, /<h2 id="h1">H<\/h2>/);
+  assert.match(html, /data-highlight="&quot;&gt;&lt;img/);
+});
+
 test('toHTML is escaped, static and complete: details, tables, lists, charts, sources and standalone documents', () => {
   const html = toHTML(everything().getSnapshot());
   assert.match(html, /^<article class="se-document" data-document-id="report">\n<h1>Weekly \*research\* report<\/h1>/);
