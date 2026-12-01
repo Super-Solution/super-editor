@@ -289,8 +289,11 @@ export function attachInteraction(root: HTMLElement, interaction: Interaction, o
   const hasFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types ?? []).includes('Files');
   listen(root, 'dragover', (event: DragEvent) => { if (hasFiles(event) && !(event.target as Element | null)?.closest?.(POPUP)) event.preventDefault(); });
   listen(root, 'drop', (event: DragEvent) => {
+    if (!hasFiles(event) || (event.target as Element | null)?.closest?.(POPUP)) return;
+    // Any file dropped here is ours to refuse: left alone, the browser opens it in place of the page and the unsaved edits go with it.
+    event.preventDefault();
     const files = event.dataTransfer?.files;
-    if (files?.length && !(event.target as Element | null)?.closest?.(POPUP) && interaction.clipboard.pasteFiles(files)) event.preventDefault();
+    if (files?.length) interaction.clipboard.pasteFiles(files, { dropped: true });
   });
 
   // ---- leaving the document -------------------------------------------------------------------------------------

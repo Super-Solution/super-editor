@@ -6,6 +6,8 @@ All notable changes to the ten `@supersolutions/super-editor-*` packages (releas
 
 ### Fixed
 
+- **A file dropped on the document no longer replaces the page** (`@supersolutions/super-editor-ui`). Dropping an image went through the upload, but dropping anything else (a PDF, a spreadsheet, an image on a read-only document) was left to the browser, which opened the file in place of the editor and lost any unsaved edit. The drop is now always cancelled, and a file that is not an image gets the notice "Only images can be dropped here."
+
 - **The `<super-editor>` element can be used from TypeScript without casts** (`@supersolutions/super-editor-element`). The README example `document.querySelector('super-editor')!.load(doc)` failed to compile, because the browser typings knew nothing about the tag, and `addEventListener('change', e => e.detail…)` failed because a `change` or `error` event is typed as a plain `Event`. The default tag now types as `SuperEditorElement`, and its `change` and `error` listeners get the typed `detail`.
 
 - **Three more patterns that took time growing with the square of the input are gone** (`@supersolutions/super-editor-core`, `-ui`, `-react`). A Markdown paragraph line with a long run of spaces in the middle took 36 seconds at 200,000 characters (the check for a line ending in two spaces); pasted HTML such as a long run of `<a<a<a` took about a minute at the 1 MB limit before it was refused; and the document title field and the chart colour reader had the same shape. Each is now one pass and gives the same answers.

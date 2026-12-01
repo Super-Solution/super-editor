@@ -88,6 +88,10 @@ test('pasted or dropped image files go through uploadImage and become image bloc
   huge.interaction.clipboard.pasteFiles([png]);
   assert.equal(huge.feedback.at(-1)?.kind, 'error');
   assert.equal(harness().interaction.clipboard.pasteFiles([new File(['x'], 'a.txt', { type: 'text/plain' })]), false);
+  // A dropped file that is not an image is refused in words (the surface cancels the drop, or the browser would open the file).
+  const dropped = harness();
+  assert.equal(dropped.interaction.clipboard.pasteFiles([new File(['x'], 'a.pdf', { type: 'application/pdf' })], { dropped: true }), true);
+  assert.equal(dropped.feedback.at(-1)?.message, 'Only images can be dropped here.');
 });
 
 test('interaction messages translate notices, menu labels and shortcut descriptions', () => {
