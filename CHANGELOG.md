@@ -6,6 +6,8 @@ All notable changes to the ten `@supersolutions/super-editor-*` packages (releas
 
 ### Fixed
 
+- **Pasting deeply nested HTML no longer freezes the page** (`@supersolutions/super-editor-ui`). Found by pasting hostile markup in Chromium. (1) Nested lists cost about 2 ms per level because every list item copied itself and all the lists under it: 1,000 levels took 1.9 s, 4,000 levels 8.3 s, a 400 KB paste of `<ul><li>` repeated a minute or more. The item's text and checkbox are read in place now (1,000 levels: 33 ms). (2) The browser's own `DOMParser` is quadratic on markup nested past its 512-level cap (40,000 nested `div` took 8.6 s, and 150,000 fit inside the 1,000,000-character limit), so markup that opens elements more than 1,000 deep is left unparsed: the plain text is pasted and the new `html-too-deep` warning says so, as `html-too-large` does. Elements that end themselves (`p`, `li`, `td`, `tr`) are not counted, so loose real-world markup is not mistaken for it.
+
 - **A chart colour named like an `Object.prototype` member (`constructor`, `__proto__`) is not a colour** (`@supersolutions/super-editor-ui`). `parseColor` looked keywords up with `in`, so `constructor` returned a function as a colour. It uses own keys now, like the draft layer's conflict table.
 
 - **A block whose id is `constructor`, `toString` or another `Object.prototype` name can be edited again** (`@supersolutions/super-editor-ui`, `@supersolutions/super-editor-docx`). The draft layer looked a block up in its conflicts object by plain key, so such a block counted as in conflict and refused to start an edit; the DOCX import's style-name and highlight tables did the same with a style named `constructor`. Lookups are by own key now.
