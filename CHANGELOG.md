@@ -4,6 +4,8 @@ All notable changes to the ten `@supersolutions/super-editor-*` packages (releas
 
 ## 0.9.1
 
+- **The chat plugin depends on `@supersolutions/super-protocol` 0.4.2** (it was 0.3.0), the version Super Chat 0.5.1 uses, so a project with the plugin and Super Chat installs one copy of the protocol. The release check and the contract in `scripts/` name the new version.
+
 ### Fixed
 
 - **The CLI's own examples name blocks that exist** (`@supersolutions/super-editor-cli`). The README and `super-editor help` showed `update-text report.json aapl-q3-summary-thesis@1`, `--after aapl-q3-summary` and `--parent aapl-q3-performance`, but `new --id aapl-q3 --template equity` names its blocks `equity-summary-thesis`, `equity-summary` and `equity-performance` (the `--id` names the document, not the blocks), so the first command after `new` failed with "does not exist". The examples now use the real ids, and a test checks every block they name against the document `new` creates.
