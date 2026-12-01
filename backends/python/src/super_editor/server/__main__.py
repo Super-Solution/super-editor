@@ -125,6 +125,10 @@ def _dechunk(stream: Any, cap: int) -> bytes:
 
 
 class _Quiet(WSGIRequestHandler):
+    #: Seconds a client may stay silent mid-request before its connection is closed. Without it a client that sends
+    #: half a header, or half a chunked body, holds a thread for ever (the Go server closes after 10 s and 30 s).
+    timeout = 30
+
     def parse_request(self) -> bool:
         # wsgiref passes the raw socket on as `wsgi.input`, so a chunked body would never end: read it here, before
         # the application runs, and present it as a body with a Content-Length (the cap makes an oversized one a 413).
