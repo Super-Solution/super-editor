@@ -497,3 +497,23 @@ test('an italic run directly before a bold run reads back as two runs', () => {
     assert.deepEqual(back && 'runs' in back ? back.runs : undefined, written, markdown);
   }
 });
+
+test('a line of spaces is read and written in linear time, not quadratic', () => {
+  // 200,000 spaces took minutes with the old table-rule patterns (80,000 took six seconds); now a few milliseconds. A text run
+  // holds at most 100,000 characters, so the writing side is tried at 99,000.
+  const spaces = ' '.repeat(200_000);
+  const started = Date.now();
+  fromMarkdown(`a|b\n${spaces}x\n`, { idPrefix: 'x' });
+  fromMarkdown(`a|b\n${spaces}|\n`, { idPrefix: 'x' });
+  const written = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: [{ text: `${spaces.slice(0, 99_000)}|` }] }, citationIds: [] }]).getSnapshot(), { title: false });
+  assert.ok(written.length > 0);
+  assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
+});
+
+test('a table delimiter row still makes a table, and its look-alike in text is still escaped', () => {
+  const blocks = fromMarkdown('a | b\n--- | :-:\nc | d\n', { idPrefix: 'x' });
+  assert.equal(blocks[0]?.content.type, 'table');
+  const written = toMarkdown(seed([{ id: 'p1', parentId: null, content: { type: 'paragraph', runs: [{ text: 'x' }, { text: '\n' }, { text: '| --- | --- |' }] }, citationIds: [] }]).getSnapshot(), { title: false });
+  const back = fromMarkdown(written, { idPrefix: 'x' });
+  assert.ok(back.every((block) => block.content.type !== 'table'), written);
+});

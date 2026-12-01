@@ -6,6 +6,8 @@ All notable changes to the ten `@supersolutions/super-editor-*` packages (releas
 
 ### Fixed
 
+- **One line of spaces no longer ties up Markdown import or export for minutes** (`@supersolutions/super-editor-core`). The table delimiter row patterns took time that grew with the square of the line length: a line of 80,000 spaces took six seconds to read, 100,000 took over a minute to write, and a 2 MB upload made of one line would have run for the better part of an hour. They now take a few milliseconds and match exactly the same lines. The Go and Python ports already did.
+
 - **A Word file with more blocks than one document holds is refused in plain words** (`@supersolutions/super-editor-docx`). A file with 5,001 paragraphs came back as `Expected an array with at most 5000 entries` at `document.blocks`, and a much larger one as `at most 256 entries` at `transaction.operations`. It now says `The Word file has 6000 blocks (paragraphs, list items, tables, images), and one document holds at most 5000`, before any picture is stored.
 
 - **A "!" before a link no longer turns the link into an image on a Markdown round trip** (`@supersolutions/super-editor-core`, and the Go and Python ports). `wow!` followed by a link was written with the "!" right against the link's opening bracket, which reads back as image syntax and drops the "!". The "!" is now escaped.

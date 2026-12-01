@@ -144,7 +144,7 @@ export function escapeInline(text: string): string {
 export function escapeHeadingText(text: string): string {
   return escapeInline(text).replace(/(^|\s)(#+)$/, (_match, lead: string, hashes: string) => `${lead}${hashes.replace(/#/g, '\\#')}`);
 }
-const HSPACE = '[^\\S\\r\\n\\u2028\\u2029]', TABLE_RULE_LINE = new RegExp(`^(${HSPACE}*)(?=\\|?${HSPACE}*:?-+:?${HSPACE}*(?:\\|${HSPACE}*:?-+:?${HSPACE}*)*\\|?${HSPACE}*$)(?=[^\\r\\n\\u2028\\u2029]*\\|)`, 'gm');
+const HSPACE = '[^\\S\\r\\n\\u2028\\u2029]', TABLE_RULE_LINE = new RegExp(`^(${HSPACE}*)(?!${HSPACE})(?=(?:\\|${HSPACE}*)?:?-+:?${HSPACE}*(?:\\|${HSPACE}*:?-+:?${HSPACE}*)*(?:\\|${HSPACE}*)?$)(?=[^\\r\\n\\u2028\\u2029]*\\|)`, 'gm');
 /**
  * Escapes constructs that would start a block when they begin a line: headings, quotes, list markers, ordered markers, setext
  * underlines, thematic breaks written with spaces (`--- ---`) and a table delimiter row (`|---|---|`), which turns the line above it
