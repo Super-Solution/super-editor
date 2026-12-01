@@ -13,6 +13,7 @@ el.load(reportDocument);                    // false + an `error` event if the d
 el.addEventListener('change', (e) => save(e.detail.document));
 ```
 
+- Types: `document.querySelector('super-editor')` and `createElement('super-editor')` are typed as `SuperEditorElement`, and `addEventListener('change' | 'error', …)` gives the typed `detail` (a custom tag passed to `defineSuperEditor({ tag })` needs a cast).
 - Attributes: `mode="view|edit"`, `theme="light|dark|auto"`. Events: `change`, `error`.
 - Light DOM: load the UI stylesheet once and style with the `--se-*` tokens.
 - `el.editor` exposes the core editor for hosts that apply guarded transactions themselves.

@@ -9,7 +9,17 @@ export type SuperEditorKind = 'basic';
 export type SuperEditorChangeDetail = { revision: number; document: ResearchDocument };
 export type SuperEditorErrorDetail = { message: string };
 
+/** The element's own events, for `addEventListener` on a {@link SuperEditorElement}. */
+export interface SuperEditorEventMap extends Omit<HTMLElementEventMap, 'change' | 'error'> {
+  change: CustomEvent<SuperEditorChangeDetail>;
+  error: CustomEvent<SuperEditorErrorDetail>;
+}
+
 export interface SuperEditorElement extends HTMLElement {
+  addEventListener<K extends keyof SuperEditorEventMap>(type: K, listener: (this: SuperEditorElement, event: SuperEditorEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener<K extends keyof SuperEditorEventMap>(type: K, listener: (this: SuperEditorElement, event: SuperEditorEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
   /** The current document snapshot, or null before one was set. */
   readonly document: ResearchDocument | null;
   /** The live core editor behind the element, for hosts that apply transactions themselves. */
@@ -21,6 +31,13 @@ export interface SuperEditorElement extends HTMLElement {
   mode: SuperEditorMode;
   /** UI strings (any subset); set as a property. Re-renders. */
   labels: PartialLabels | undefined;
+}
+
+declare global {
+  // `document.querySelector('super-editor')` and `createElement('super-editor')` are typed as the element (the default tag).
+  interface HTMLElementTagNameMap {
+    'super-editor': SuperEditorElement;
+  }
 }
 
 let warnedBasic = false;

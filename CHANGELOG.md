@@ -6,6 +6,8 @@ All notable changes to the ten `@supersolutions/super-editor-*` packages (releas
 
 ### Fixed
 
+- **The `<super-editor>` element can be used from TypeScript without casts** (`@supersolutions/super-editor-element`). The README example `document.querySelector('super-editor')!.load(doc)` failed to compile, because the browser typings knew nothing about the tag, and `addEventListener('change', e => e.detail…)` failed because a `change` or `error` event is typed as a plain `Event`. The default tag now types as `SuperEditorElement`, and its `change` and `error` listeners get the typed `detail`.
+
 - **Three more patterns that took time growing with the square of the input are gone** (`@supersolutions/super-editor-core`, `-ui`, `-react`). A Markdown paragraph line with a long run of spaces in the middle took 36 seconds at 200,000 characters (the check for a line ending in two spaces); pasted HTML such as a long run of `<a<a<a` took about a minute at the 1 MB limit before it was refused; and the document title field and the chart colour reader had the same shape. Each is now one pass and gives the same answers.
 
 - **One line of spaces no longer ties up Markdown import or export for minutes** (`@supersolutions/super-editor-core`). The table delimiter row patterns took time that grew with the square of the line length: a line of 80,000 spaces took six seconds to read, 100,000 took over a minute to write, and a 2 MB upload made of one line would have run for the better part of an hour. They now take a few milliseconds and match exactly the same lines. The Go and Python ports already did.
