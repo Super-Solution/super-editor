@@ -407,7 +407,11 @@ class _Importer:
         known = set() if markers is False else set(markers)
         return normalize_runs(
             [
-                {"text": "[^" + r["citationId"] + "]"} if "citationId" in r and r["text"] == "" and r["citationId"] not in known else r
+                (
+                    {"text": "[^" + r["citationId"] + "]"}
+                    if "citationId" in r and r["text"] == "" and r["citationId"] not in known
+                    else r
+                )
                 for r in parsed
             ]
         )

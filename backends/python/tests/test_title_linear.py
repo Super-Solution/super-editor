@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """`import_markdown` with `setTitle` reads the first line with one regex that backtracks cubically on whitespace
-(2,000 spaces took seconds). The one-pass version must answer the same, on every short line and quickly on a long one."""
+(2,000 spaces took seconds). The one-pass version must answer the same on every short line, and answer
+quickly on a long one."""
 
 import itertools
 import time
 
-from super_editor.server import actions
-from super_editor.server.actions import _TITLE, _leading_title
+from super_editor.server.actions import _TITLE, _leading_title, _utf16_prefix
 from super_editor.server.spec import limit
-from super_editor.server.actions import _utf16_prefix
 
 
 def _old(markdown: str) -> str | None:

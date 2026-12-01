@@ -318,7 +318,10 @@ def _markdown_blocks(c: _Ctx, markdown: str, parent_id: Any, id_prefix: str | No
         if prefix is None:
             prefix = "i" + js_number(revision + 1) + (f"x{attempt}" if attempt > 0 else "")
         blocks = from_markdown(
-            markdown, id_prefix=prefix, parent_id=parent, citation_markers=[cit["id"] for cit in c.doc.get("citations") or []]
+            markdown,
+            id_prefix=prefix,
+            parent_id=parent,
+            citation_markers=[cit["id"] for cit in c.doc.get("citations") or []],
         )
         if not blocks:
             reject(
