@@ -10,6 +10,8 @@ All notable changes to the ten `@supersolutions/super-editor-*` packages (releas
 
 - **`super-editor new` on a file that exists says so** (`@supersolutions/super-editor-cli`). It refused correctly but printed `EEXIST: file already exists, link '.report.json.<uuid>.tmp' -> 'report.json'`; it now says the file exists and nothing was written (exit code 1 as before).
 
+- **The block editor keeps keyboard focus** (`@supersolutions/super-editor-ui`, `mountEditor`). Choosing "Edit paragraph" redrew the surface and left focus on the page body, so typing went nowhere until the textarea was clicked; any later change to the document (an agent writing elsewhere) also redrew it and dropped the focus and the caret. The draft now takes focus when it opens, the focused control and its caret are found again after every redraw, and saving or discarding returns to the block's edit button.
+
 ## 0.9.1
 
 - **The chat plugin depends on `@supersolutions/super-protocol` 0.4.2** (it was 0.3.0), the version Super Chat 0.5.1 uses, so a project with the plugin and Super Chat installs one copy of the protocol. The release check and the contract in `scripts/` name the new version.

@@ -247,3 +247,23 @@ test('React editor subscribes, preserves conflicting drafts and releases its sub
     dom.window.close();
   }
 });
+
+test('DOM editor keeps keyboard focus: opening a draft focuses it, a redraw keeps the caret, closing returns to the edit button', () => {
+  const dom = new JSDOM('<!doctype html><main></main>');
+  const doc = dom.window.document;
+  const editor = fixture(), container = doc.querySelector('main')!;
+  const mounted = mountEditor(container, editor);
+  click(doc, container.querySelector('#summary')!, 'Edit paragraph');
+  const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Edit block summary"]')!;
+  assert.equal(doc.activeElement, textarea, 'the draft takes focus when it opens');
+  textarea.setSelectionRange(2, 4);
+  // Any change to the document (an agent writing elsewhere) redraws the surface.
+  apply(editor, [{ type: 'setFormat', format: { ...editor.getSnapshot().format, font: 'mono' } }]);
+  const after = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Edit block summary"]')!;
+  assert.notEqual(after, textarea, 'the surface was redrawn');
+  assert.equal(doc.activeElement, after, 'focus is back on the draft');
+  assert.deepEqual([after.selectionStart, after.selectionEnd], [2, 4], 'and so is the caret');
+  click(doc, container.querySelector('#summary')!, 'Discard draft');
+  assert.equal((doc.activeElement as HTMLElement | null)?.textContent, 'Edit paragraph', 'closing returns to the edit button');
+  mounted.destroy();
+});
