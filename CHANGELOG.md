@@ -2,6 +2,14 @@
 
 All notable changes to the ten `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## Unreleased
+
+### Fixed
+
+- **The chat card checks an inline document** (`@supersolutions/super-editor-chat-plugin`). `visualize` told a model `ok: true` for a card whose document was not valid (a block with a wrong property, a missing field) while the reader saw "Required property is missing." in place of the document. The card kind now runs `validateDocument` and answers `ok: false` with each issue's path, message and hint (the first five), so the model corrects the document in the same turn.
+
+- **`super-editor new` on a file that exists says so** (`@supersolutions/super-editor-cli`). It refused correctly but printed `EEXIST: file already exists, link '.report.json.<uuid>.tmp' -> 'report.json'`; it now says the file exists and nothing was written (exit code 1 as before).
+
 ## 0.9.1
 
 - **The chat plugin depends on `@supersolutions/super-protocol` 0.4.2** (it was 0.3.0), the version Super Chat 0.5.1 uses, so a project with the plugin and Super Chat installs one copy of the protocol. The release check and the contract in `scripts/` name the new version.

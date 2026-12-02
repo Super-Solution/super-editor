@@ -105,6 +105,26 @@ function applyHostTheme(container: HTMLElement, theme: HostTheme): () => void {
 }
 
 /** The chat plugin for `super-editor.document` cards and the tools an agent edits them with. License: GPL-3.0-or-later. */
+/**
+ * The card kind with the document's own checking added. The protocol checks the card (a document or a service, a mode); only
+ * the Editor knows whether an inline document is one. Without it a model that sends a block with a misspelled property is
+ * told `ok: true` while the reader sees "Required property is missing." in place of the document; with it the tool answers
+ * `ok: false` with the path and the hint, and the model corrects the document.
+ */
+const editorCardKindChecked: typeof editorCardKind = {
+  ...editorCardKind,
+  validate(spec) {
+    const shallow = editorCardKind.validate(spec);
+    if (!shallow.ok) return shallow;
+    const document = (spec as { document?: unknown }).document;
+    if (document === undefined || document === null) return shallow;
+    const checked = validateDocument(document as ResearchDocument);
+    if (checked.ok) return shallow;
+    const lines = checked.issues.slice(0, 5).map((issue) => `${issue.path}: ${issue.message}${issue.hint ? ` ${issue.hint}` : ''}`);
+    return { ok: false, error: `The document is not valid. ${lines.join(' ')}${checked.issues.length > 5 ? ` (${checked.issues.length - 5} more)` : ''}` };
+  },
+};
+
 export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): ChatPlugin {
   const allowedOrigins = normalizeOrigins(options.allowedServiceOrigins);
   const onScreen = new Map<string, EditorToolTarget>();
@@ -285,7 +305,7 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): C
         ...tools.map((tool) => ({ id: `editor.tool.${tool.name.replace(/^editor_/, '').replace(/_/g, '-')}`, surface: 'tool' as const, toolName: tool.name })),
       ],
     },
-    cardKinds: [editorCardKind],
+    cardKinds: [editorCardKindChecked],
     mounts: { [EDITOR_CARD_KIND]: mount },
     tools,
   };

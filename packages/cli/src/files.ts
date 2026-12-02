@@ -81,7 +81,11 @@ export async function persistAtomic(path: string, json: string, createOnly = fal
     }
     if (createOnly) {
       // A hard link creates the target atomically and refuses existing files.
-      await link(temporary, file);
+      await link(temporary, file).catch((cause: unknown) => {
+        // Not the raw `EEXIST: file already exists, link '.name.<uuid>.tmp' -> 'name'`: the temporary file is an implementation detail.
+        if (isFsError(cause, 'EEXIST')) throw new Error(`${file} already exists, so nothing was written. Choose another file name, or delete it first.`);
+        throw cause;
+      });
     } else await rename(temporary, file);
   } finally {
     if (created) await unlink(temporary).catch((cause: unknown) => {
