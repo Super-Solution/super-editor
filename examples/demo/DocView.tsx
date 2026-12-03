@@ -78,7 +78,7 @@ export function DocView({ doc, theme, density, parts, onParts, tab, onTab, panel
             <Menu label="Export" items={[...EXPORTS.map((format) => ({ label: format.label, onSelect: () => download(report, format) })), { label: 'Print…', onSelect: () => window.print() }]} />
             <button type="button" className="se-button" disabled={!interaction} onClick={() => interaction?.toggleHelp()} aria-keyshortcuts="Control+/ Meta+/">Shortcuts</button>
           </>} />
-        <ReportEditor key={reloads} editor={editor} actor={REVIEWER} theme={theme} density={density} showHeader={false} {...parts}
+        <ReportEditor key={reloads} editor={editor} actor={REVIEWER} theme={theme} density={density} showHeader={false} {...parts} annotations={{ box: doc.annotations, actor: REVIEWER }}
           {...(find ? { find } : {})} {...(marks ? { diff: marks } : {})} emptyState={<QuickStart />}
           onFeedback={(event) => toasts.show(feedbackToToast(event, undefined, { onReload: reload }))}
           renderControls={({ interaction: current }) => current ? <Controls interaction={current} onReady={setInteraction} /> : null} />
@@ -92,7 +92,7 @@ export function DocView({ doc, theme, density, parts, onParts, tab, onTab, panel
       </div>
       <div className="panel-body">
         <div role="tabpanel" id="panel-history" aria-labelledby="tab-history" hidden={tab !== 'history'}><HistoryTab doc={doc} report={report} selected={selected} diff={diff} onSelect={setSelected} onRestore={restore} /></div>
-        <div role="tabpanel" id="panel-agent" aria-labelledby="tab-agent" hidden={tab !== 'agent'}><AgentTab editor={editor} onSteps={onSteps} /></div>
+        <div role="tabpanel" id="panel-agent" aria-labelledby="tab-agent" hidden={tab !== 'agent'}><AgentTab editor={editor} box={doc.annotations} onSteps={onSteps} /></div>
         <div role="tabpanel" id="panel-sources" aria-labelledby="tab-sources" hidden={tab !== 'sources'}>
           <SourcesTab report={report} onAgent={() => onTab('agent')} />
         </div>

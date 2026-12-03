@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
-import { AGENT_ACTIONS, LIMITS, createDocument, createEditor, createReportService } from '@supersolutions/super-editor-core';
+import { AGENT_ACTIONS, LIMITS, createDocument, createEditor, createReportService, type ResearchDocument } from '@supersolutions/super-editor-core';
 import { createEditorChatPlugin } from '@supersolutions/super-editor-chat-plugin';
 import { EDITOR_CARD_KIND, validateChatPlugin, type CardMountContext } from '@supersolutions/super-protocol';
 
@@ -502,4 +502,58 @@ test('the card kind checks an inline document, so the model hears about a bad on
   // A service reference has no document to check, and the protocol's own rules still come first.
   assert.deepEqual(kind.validate({ kind: EDITOR_CARD_KIND, service: { baseUrl: 'https://e.example.com', documentId: 'd' } }), { ok: true });
   assert.equal(kind.validate({ kind: EDITOR_CARD_KIND }).ok, false);
+});
+
+test('annotations: the agent comments through tools on a card, the card shows it, and a read-only card can be annotated', async () => {
+  for (const mode of ['edit', 'view'] as const) {
+    const c = open(mode);
+    const names = [...toolsOf(c.plugin).keys()].filter((name) => name.includes('annotation'));
+    assert.deepEqual(names.sort(), ['editor_add_annotation', 'editor_delete_annotation', 'editor_list_annotations', 'editor_reply_annotation', 'editor_resolve_annotation']);
+    const added = await c.call('editor_add_annotation', { anchors: [{ blockId: 'p1', quote: 'Original' }], body: 'Is this the final wording?' });
+    assert.equal(added.ok, true, JSON.stringify(added));
+    assert.deepEqual(added.author, { id: 'chat-agent', kind: 'agent' });
+    assert.equal((await c.call('editor_get_block', { blockId: 'p1' })).block.version, 1, 'the document is untouched');
+    assert.equal(c.plugin.annotations.box('doc')!.list().length, 1, 'the card and the tools share one box');
+    assert.equal(c.plugin.annotations.clips().length, 0, 'an agent comment is not context for the person\'s next message');
+    const listed = await c.call('editor_list_annotations', {});
+    assert.equal(listed.annotations[0].body, 'Is this the final wording?');
+    // deleting asks first
+    assert.equal((await c.call('editor_delete_annotation', { annotationId: added.annotationId })).confirmationRequired, true);
+    assert.equal((await c.call('editor_delete_annotation', { annotationId: added.annotationId }, { confirmed: true })).deleted, true);
+    c.close();
+  }
+});
+
+test('annotations: what a person pins on a card becomes context for their next message, once', async () => {
+  const c = open('view');
+  const box = c.plugin.annotations.box('doc')!;
+  let calls = 0;
+  const off = c.plugin.annotations.subscribe(() => { calls++; });
+  const made = box.add(c.plugin.annotations.box('doc')!.service.read() as ResearchDocument, { author: { id: 'zou', kind: 'human' }, body: 'Check this', parts: [{ blockId: 'p1', quote: 'Original' }] });
+  assert.equal(made.ok, true);
+  assert.ok(calls > 0, 'a host listening for clips is told');
+  const clips = c.plugin.annotations.clips();
+  assert.deepEqual(clips.map((clip) => [clip.kind, clip.docId, clip.title, clip.marks.map((mark) => [mark.note, mark.quote, mark.blockId, mark.author])]), [['annotations', 'doc', 'Doc', [['Check this', 'Original', 'p1', 'zou']]]]);
+  c.plugin.annotations.remove('doc');
+  assert.equal(c.plugin.annotations.clips().length, 0, 'taking the chip off keeps the comment but stops sending it');
+  assert.equal(box.list().length, 1);
+  box.setQueued((made as { value: { id: string } }).value.id, true);
+  c.plugin.annotations.sent(c.plugin.annotations.clips());
+  assert.equal(c.plugin.annotations.clips().length, 0, 'a clip that went out is not sent again');
+  off(); c.close();
+});
+
+test('annotations: persisted through onChange and initial, turned off with annotations: false', async () => {
+  const saved: Record<string, unknown[]> = {};
+  const first = open('view', { annotations: { onChange: (id, records) => { saved[id] = records; } } });
+  await first.call('editor_add_annotation', { anchors: [{ blockId: 'p1' }], body: 'Kept' });
+  assert.equal(saved.doc!.length, 1);
+  first.close();
+  const second = open('view', { annotations: { initial: (id) => saved[id] as never } });
+  assert.equal(((await second.call('editor_list_annotations', {})) as { annotations: { body: string }[] }).annotations[0]!.body, 'Kept');
+  second.close();
+  const off = open('view', { annotations: false });
+  assert.deepEqual([...toolsOf(off.plugin).keys()].filter((name) => name.includes('annotation')), []);
+  assert.equal(off.plugin.annotations.clips().length, 0);
+  off.close();
 });

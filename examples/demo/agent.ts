@@ -1,6 +1,6 @@
 import {
-  chart, createReportService, runAgentAction, summarizeRevision, transaction,
-  type Actor, type AgentActionInputs, type AgentActionName, type AgentActionOutputs, type AgentFailure, type AgentWriteSuccess, type Block, type BlockContent, type ChartSpec, type Editor, type TransactionBuilder,
+  AGENT_ACTIONS, annotationActions, blockText, chart, createReportService, resolveActions, runAgentAction, runTransportAction, summarizeRevision, transaction,
+  type Actor, type AgentActionInputs, type AnnotationBox, type AgentActionName, type AgentActionOutputs, type AgentFailure, type AgentWriteSuccess, type Block, type BlockContent, type ChartSpec, type Editor, type TransactionBuilder,
 } from '@supersolutions/super-editor-core';
 
 export const AGENT: Actor = { id: 'research-agent', kind: 'agent' };
@@ -12,6 +12,8 @@ export type Outcome = { ok: true; revision: number; summary: string; dryRun?: tr
 export type Step = { actor: Actor['kind']; action: string; note: string; outcome: Outcome };
 export type Agent = ReturnType<typeof createAgent>;
 export type Scenario = { id: string; label: string; action: string; detail: string; run(agent: Agent, round: number): Step[] };
+/** Like a scenario, but its calls are asynchronous (the annotation actions are served the way a transport serves them). */
+export type AsyncScenario = Omit<Scenario, 'run'> & { run(agent: Agent, round: number): Promise<Step[]> };
 
 type WriteName = 'insert_blocks' | 'add_chart' | 'replace_text' | 'add_citation' | 'update_block';
 
@@ -19,7 +21,7 @@ type WriteName = 'insert_blocks' | 'add_chart' | 'replace_text' | 'add_citation'
  * An agent as a host would build one: `runAgentAction` over the shared report service, always as the same `agent` actor. Nothing here is
  * special-cased for the demo; an MCP server, an HTTP route and the CLI call these same actions.
  */
-export function createAgent(editor: Editor, dryRun: boolean) {
+export function createAgent(editor: Editor, dryRun: boolean, box?: AnnotationBox) {
   const service = createReportService(editor);
   const call = <N extends AgentActionName>(name: N, input: AgentActionInputs[N]): AgentFailure | AgentActionOutputs[N] =>
     runAgentAction(service, name, input, { actor: AGENT }) as AgentFailure | AgentActionOutputs[N];
@@ -34,7 +36,16 @@ export function createAgent(editor: Editor, dryRun: boolean) {
     const result = build(transaction(editor, REVIEWER)).commit();
     return { actor: 'human', action, note, outcome: result.ok ? { ok: true, revision: result.revision.number, summary: summarizeRevision(result.revision) } : result };
   };
-  return { editor, call, write, person };
+  /** An annotation action, served the way an MCP server or HTTP route serves it. Annotations are not part of the document, so a dry run does not apply. */
+  const table = box ? resolveActions([...AGENT_ACTIONS, ...annotationActions(box)]) : null;
+  const annotate = async (name: string, input: Record<string, unknown>, note: string): Promise<Step> => {
+    if (!table) return { actor: 'agent', action: name, note, outcome: { ok: false, issues: [{ code: 'not-found', message: 'This page has no annotations.', hint: 'Open a page that has them.' }], currentRevision: service.read().revision } };
+    const result = await runTransportAction(table, service, name, input, { actor: AGENT });
+    if (!result.ok) return { actor: 'agent', action: name, note, outcome: result };
+    const count = Array.isArray(result.annotations) ? result.annotations.length : 1;
+    return { actor: 'agent', action: name, note, outcome: { ok: true, revision: result.revision as number, summary: name === 'add_annotation' ? 'Pinned a comment. The document did not change.' : name === 'list_annotations' ? `${count} open annotation${count === 1 ? '' : 's'}.` : 'Replied. The document did not change.' } };
+  };
+  return { editor, call, write, person, annotate, box };
 }
 
 const found = (action: string, note: string, revision: number, summary: string): Step => ({ actor: 'agent', action, note, outcome: { ok: true, revision, summary } });
@@ -79,6 +90,23 @@ const notes = (round: number): string => [
 ].join('\n');
 const PHRASES: [string, string][] = [['research', 'analysis'], ['analysis', 'research']];
 
+/** The first few words of a paragraph, as an agent would quote them. */
+const quoteOf = (block: Block): string => blockText(block).replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ');
+
+async function comment(agent: Agent): Promise<Step[]> {
+  const { step, block } = firstParagraph(agent);
+  if (!block) return [step];
+  return [step, await agent.annotate('add_annotation', { anchors: [{ blockId: block.id, quote: quoteOf(block) }], body: 'Which source supports this? Add a citation or soften the claim.' }, `Pin a question on "${quoteOf(block)}" instead of editing the paragraph.`)];
+}
+async function answer(agent: Agent): Promise<Step[]> {
+  const note = 'Read what people left on the document.';
+  const mine = agent.box?.list({ status: 'open', authorKind: 'human' }) ?? [];
+  const listed = await agent.annotate('list_annotations', { status: 'open', author: 'human' }, note);
+  const target = mine[0];
+  if (!target) return [listed, { actor: 'agent', action: 'reply_annotation', note: 'Nothing to answer yet: select some text in the document and comment on it, then try again.', outcome: { ok: true, revision: agent.editor.getSnapshot().revision, summary: 'No open comment from a person.' } }];
+  return [listed, await agent.annotate('reply_annotation', { annotationId: target.id, text: `Looked into it: the answer is in the notes. I did not change the text; resolve this when you agree.` }, `Answer ${target.author.id}'s comment, without editing the document.`)];
+}
+
 export const SCENARIOS: readonly Scenario[] = [
   { id: 'chart', label: 'Insert a chart', action: 'add_chart', detail: 'Appends a chart spec; kinds rotate on every click.',
     run: (agent, round) => [agent.write('add_chart', { spec: CHARTS[round % CHARTS.length]! }, 'Append a chart at the end of the document.')] },
@@ -94,4 +122,9 @@ export const SCENARIOS: readonly Scenario[] = [
     } },
   { id: 'stale', label: 'Stale update: refused', action: 'update_block', detail: "A person edits first, so the agent's version guard fails, with a hint.", run: (agent) => stale(agent, false) },
   { id: 'rebase', label: 'Stale update: rebase-safe', action: 'update_block', detail: 'Only something else changed, so the edit is rebased and applied.', run: (agent) => stale(agent, true) },
+];
+
+export const ANNOTATION_SCENARIOS: readonly AsyncScenario[] = [
+  { id: 'comment', label: 'Comment on a passage', action: 'add_annotation', detail: 'Pins a question on a paragraph. Never part of the document or an export.', run: (agent) => comment(agent) },
+  { id: 'answer', label: "Answer a person's comment", action: 'reply_annotation', detail: 'Reads the open comments people left and replies in the thread.', run: (agent) => answer(agent) },
 ];

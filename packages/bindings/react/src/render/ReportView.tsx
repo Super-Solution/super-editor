@@ -10,6 +10,7 @@ import type { Labels } from '@supersolutions/super-editor-ui';
 import { DefaultBlockView, SafeLink } from './blocks.js';
 import { LabelsContext, useResolvedLabels } from './context.js';
 import { DocumentSkeleton } from '../panels/Skeleton.js';
+import { Annotations } from '../annotations/Annotations.js';
 import type { ReactRenderContext, ReportViewProps } from './types.js';
 
 /** Catches a render error in one block so the rest of the document stays usable. */
@@ -181,6 +182,7 @@ export function ReportView(props: ReportViewProps): ReactNode {
         <Sources citations={report.citations} labels={labels} />
       </>}
       <div className="se-sr" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
+      {props.annotations ? <Annotations document={report} {...props.annotations} /> : null}
     </article>
   </LabelsContext.Provider>;
 }

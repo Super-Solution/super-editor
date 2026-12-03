@@ -1,4 +1,4 @@
-import { createDocument, createEditor, createTemplate, listTemplates, templateTitle, transaction, type Editor, type ResearchDocument, type TemplateKind } from '@supersolutions/super-editor-core';
+import { createAnnotationBox, createDocument, createEditor, createReportService, createTemplate, listTemplates, templateTitle, transaction, type AnnotationBox, type Editor, type ResearchDocument, type TemplateKind } from '@supersolutions/super-editor-core';
 import { createAllBlocksExample } from '../all-blocks.js';
 import { createResearchExample } from '../report.js';
 
@@ -6,7 +6,7 @@ import { createResearchExample } from '../report.js';
  * One page of the workspace. Every page has its own editor session, so switching pages is a re-render, not a reload, and each page keeps
  * its own undo history. `snapshots` remembers the document at every revision, which is what History compares and restores from.
  */
-export type Doc = { id: string; name: string; kind: 'Fixture' | 'Template' | 'Empty'; editor: Editor; baseline: ResearchDocument; snapshots: Map<number, ResearchDocument> };
+export type Doc = { id: string; name: string; kind: 'Fixture' | 'Template' | 'Empty'; editor: Editor; /** The comments pinned on this page. They are not part of the document, so they are not in a revision or an export. */ annotations: AnnotationBox; baseline: ResearchDocument; snapshots: Map<number, ResearchDocument> };
 
 // The fixtures stamp fixed dates on their clock. A live clock that never runs behind the document keeps "updated 2 minutes ago" honest.
 const liveClock = (floor: string) => (): string => new Date(Math.max(Date.now(), Date.parse(floor))).toISOString();
@@ -21,7 +21,7 @@ function open(seed: ResearchDocument, name: string, kind: Doc['kind']): Doc {
   const baseline = editor.getSnapshot();
   const snapshots = new Map([[baseline.revision, baseline]]);
   editor.subscribe(() => { const snapshot = editor.getSnapshot(); snapshots.set(snapshot.revision, snapshot); });
-  return { id: `${seed.id}-${++counter}`, name, kind, editor, baseline, snapshots };
+  return { id: `${seed.id}-${++counter}`, name, kind, editor, annotations: createAnnotationBox(createReportService(editor)), baseline, snapshots };
 }
 
 /** The two fixtures of the examples folder, opened as workspace pages. */

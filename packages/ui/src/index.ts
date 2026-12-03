@@ -114,3 +114,4 @@ export { getChartModel, contentWithText, editableText, localId, type ChartModel,
 export * from './render/index.js';
 export * from './charts/index.js';
 export * from './interaction/index.js';
+export * from './annotations/index.js';
