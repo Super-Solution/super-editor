@@ -15,7 +15,7 @@ Annotations live in an `AnnotationBox`, a **sidecar** the host owns, the way it 
 - Adding, answering or resolving an annotation does not create a revision and never conflicts with an edit.
 - Print hides the annotation layer.
 
-The box is in memory. To keep annotations, save `box.snapshot()` (a plain array of records) when `box.subscribe` fires and pass it back as `initial`.
+The box is in memory. To keep annotations, save `box.snapshot()` (a plain array of records) when `box.subscribe` fires and pass it back as `initial`. A host that keeps them on a server, where an agent or another person may change them too, loads them with `box.merge(records, { prune: true })` as often as it likes: it adds the records the box lacks, replaces the ones whose `updatedAt` is later (this box's own `queued` and `sentAt` stay, they are about this person's next message), skips malformed ones, and fires one change event.
 
 ## Where an annotation sits
 
