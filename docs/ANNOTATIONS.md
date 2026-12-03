@@ -93,9 +93,10 @@ import { useContextClips } from '@supersolutions/super-chat-ui';
 import type { EditorChatPlugin } from '@supersolutions/super-editor-chat-plugin';
 
 function AnnotationClips({ plugin }: { plugin: EditorChatPlugin }) {
-  const bus = useContextClips();
+  // `provide` keeps its identity; the bus object changes with every clip, so depend on `provide`, never on `bus`.
+  const provide = useContextClips()?.provide;
   const clips = useSyncExternalStore(plugin.annotations.subscribe, plugin.annotations.clips, plugin.annotations.clips);
-  useEffect(() => bus?.provide('annotations', { clips, remove: plugin.annotations.remove, sent: plugin.annotations.sent }), [bus, clips, plugin]);
+  useEffect(() => provide?.('annotations', { clips, remove: plugin.annotations.remove, sent: plugin.annotations.sent }), [provide, clips, plugin]);
   return null;
 }
 ```
