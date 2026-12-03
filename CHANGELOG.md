@@ -2,6 +2,12 @@
 
 All notable changes to the ten `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## 0.11.0
+
+### Added
+
+- **`box.merge(records, { prune? })`** (`@supersolutions/super-editor-core`). An annotation box can now take in records that changed somewhere else: a host that keeps annotations on a server loads them into the live box without replacing it, so an open draft or thread survives. A record the box lacks is added, one it has is replaced when the incoming `updatedAt` is later (the box's own `queued` and `sentAt` stay), a malformed record is skipped, `prune: true` removes what the incoming list does not have, and it fires one change event. Returns `{ added, updated, removed }`.
+
 ## 0.10.0
 
 ### Added

@@ -232,3 +232,26 @@ test('a person\'s pending annotations become one clip for the next prompt, and s
   assert.equal(pendingAnnotationClip(f.box, document), null, 'removing the chip stops it riding');
   assert.equal(f.box.get(id)!.status, 'open', 'dropping the chip keeps the annotation');
 });
+
+test('merge takes in records from elsewhere: adds, replaces newer ones, keeps this person\'s queue state, prunes on request', () => {
+  const f = fixture(), document = f.editor.getSnapshot(), now = (n: number) => new Date(Date.UTC(2026, 11, 4, 0, 0, n)).toISOString();
+  const mine = (f.box.add(document, { parts: [{ blockId: 'macro-summary', quote: QUOTE }], body: 'Mine', author: person }) as { value: AnnotationRecord }).value;
+  f.box.markSent([mine.id], now(1));
+  const events: number[] = [];
+  f.box.subscribe(() => events.push(1));
+  const remoteAgent: AnnotationRecord = { ...mine, id: 'ann_remote', author: agent, body: 'Agent note', queued: false, updatedAt: now(5), createdAt: now(5), replies: [] };
+  delete (remoteAgent as { sentAt?: string }).sentAt;
+  const newerMine: AnnotationRecord = { ...mine, body: 'Mine, edited elsewhere', updatedAt: now(9), queued: true };
+  delete (newerMine as { sentAt?: string }).sentAt;
+  assert.deepEqual(f.box.merge([remoteAgent, newerMine, { id: 'junk' } as unknown as AnnotationRecord]), { added: 1, updated: 1, removed: 0 });
+  assert.equal(events.length, 1, 'one change event for the whole merge');
+  assert.equal(f.box.get('ann_remote')!.author.kind, 'agent');
+  const kept = f.box.get(mine.id)!;
+  assert.equal(kept.body, 'Mine, edited elsewhere');
+  assert.equal(kept.sentAt, now(1), 'what already went out with a message here stays sent');
+  assert.equal(kept.queued, mine.queued);
+  assert.deepEqual(f.box.merge([{ ...kept, body: 'older', updatedAt: now(2) }]), { added: 0, updated: 0, removed: 0 }, 'an older copy changes nothing');
+  assert.equal(events.length, 1, 'a merge that changes nothing is silent');
+  assert.deepEqual(f.box.merge([remoteAgent], { prune: true }), { added: 0, updated: 0, removed: 1 });
+  assert.deepEqual(f.box.list().map(r => r.id), ['ann_remote']);
+});

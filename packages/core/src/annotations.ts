@@ -154,6 +154,13 @@ export interface AnnotationBox {
   markSent(ids: readonly string[], at?: string): void;
   /** Remove every annotation (for a host that swaps the document). */
   clear(): void;
+  /**
+   * Take in records that changed somewhere else (another tab, a person, an agent working on a server): a host that keeps annotations
+   * on a server calls this with what it loaded. A record the box does not have is added; one it has is replaced when the incoming
+   * `updatedAt` is later (this box's own `queued` and `sentAt` stay, they are about this person's next message). A malformed record is
+   * skipped. With `prune: true` the incoming list is the whole truth and a record that is not in it is removed. One change event for the lot.
+   */
+  merge(incoming: readonly AnnotationRecord[], options?: { prune?: boolean }): { added: number; updated: number; removed: number };
   /** What to save. Pass it back as `initial`. */
   snapshot(): AnnotationRecord[];
   /** Called after every change. A listener that throws is ignored. Returns the unsubscribe function. */
@@ -294,6 +301,25 @@ export function createAnnotationBox(service: ReportService | AsyncReportService,
       if (any) changed();
     },
     clear() { if (records.size) { records.clear(); changed(); } },
+    merge(incoming, options) {
+      const result = { added: 0, updated: 0, removed: 0 }, seen = new Set<string>();
+      for (const entry of incoming ?? []) {
+        if (!wellFormed(entry)) continue;
+        seen.add(entry.id);
+        const local = records.get(entry.id);
+        if (!local) {
+          if (records.size >= maxRecords) continue;
+          records.set(entry.id, structuredClone(entry)); result.added++;
+        } else if (Date.parse(entry.updatedAt) > Date.parse(local.updatedAt)) {
+          const next = structuredClone(entry); next.queued = local.queued;
+          if (local.sentAt === undefined) delete next.sentAt; else next.sentAt = local.sentAt;
+          records.set(entry.id, next); result.updated++;
+        }
+      }
+      if (options?.prune) for (const id of [...records.keys()]) if (!seen.has(id)) { records.delete(id); result.removed++; }
+      if (result.added || result.updated || result.removed) changed();
+      return result;
+    },
     snapshot: () => [...records.values()].map(copy),
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
