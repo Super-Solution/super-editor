@@ -20,6 +20,10 @@ export function mountEditor(container: HTMLElement, editor: Editor, options: Mou
   const drafts = new Map<string, Draft>();
   const c = resolveLabels(options.labels).classic;
   let error = '', destroyed = false;
+  // Every change redraws the whole surface, which would drop keyboard focus (and a caret in a draft) each time. The focused control is
+  // found again by what it is and what it is called; a draft just opened by its button takes focus, since the button is gone.
+  let focusDraft: string | null = null, focusEdit: string | null = null;
+  const controlKey = (node: Element): string => `${node.tagName}|${node.getAttribute('aria-label') ?? node.textContent ?? ''}`;
   const root = element(document, 'div'); root.className = 'super-editor'; container.append(root);
   const result = (outcome: ApplyResult): void => { error = outcome.ok ? '' : outcome.issues.map((issue) => issue.message).join(' '); render(); };
   const button = (label: string, action: () => void): HTMLButtonElement => {
@@ -51,6 +55,8 @@ export function mountEditor(container: HTMLElement, editor: Editor, options: Mou
   };
   const render = (): void => {
     if (destroyed) return;
+    const active = document.activeElement;
+    const kept = active && root.contains(active) && active !== root ? { key: controlKey(active), start: (active as HTMLTextAreaElement).selectionStart ?? null, end: (active as HTMLTextAreaElement).selectionEnd ?? null } : null;
     const report = editor.getSnapshot();
     const nodes: Node[] = [];
     if (options.controls !== false) nodes.push(typeof options.controls === 'function' ? options.controls({ editor, report, document, applyResult: result }) : defaultControls(report));
@@ -62,19 +68,20 @@ export function mountEditor(container: HTMLElement, editor: Editor, options: Mou
       const wrapper = Array.from(article.querySelectorAll<HTMLElement>('[data-block-id]')).find((node) => node.dataset.blockId === block.id);
       if (!wrapper) continue;
       if (!draft) {
-        wrapper.append(button(template(c.editBlock, { type: block.content.type }), () => { drafts.set(block.id, { text: editableText(block)!, baseRevision: report.revision, version: block.version, block }); render(); }));
+        const open = button(template(c.editBlock, { type: block.content.type }), () => { drafts.set(block.id, { text: editableText(block)!, baseRevision: report.revision, version: block.version, block }); focusDraft = block.id; render(); });
+        open.dataset.editFor = block.id; wrapper.append(open);
         continue;
       }
       const edit = element(document, 'div'); edit.className = 'super-editor-block-edit';
-      const textarea = element(document, 'textarea'); textarea.setAttribute('aria-label', template(c.editBlockLabel, { id: block.id })); textarea.value = draft.text;
+      const textarea = element(document, 'textarea'); textarea.setAttribute('aria-label', template(c.editBlockLabel, { id: block.id })); textarea.value = draft.text; textarea.dataset.draftFor = block.id;
       textarea.addEventListener('input', () => { draft.text = textarea.value; });
       edit.append(textarea, element(document, 'small', c.plainTextNote));
       if (draft.version !== block.version || draft.baseRevision !== report.revision) edit.append(element(document, 'p', template(c.staleDraft, { revision: draft.baseRevision })));
       edit.append(button(c.saveBlock, () => {
         const outcome = apply([{ type: 'updateBlock', blockId: block.id, expectedVersion: draft.version, content: contentWithText(draft.block, draft.text) }], draft.baseRevision);
-        if (outcome.ok) drafts.delete(block.id);
+        if (outcome.ok) { drafts.delete(block.id); focusEdit = block.id; }
         result(outcome);
-      }), button(c.discardDraft, () => { drafts.delete(block.id); error = ''; render(); }));
+      }), button(c.discardDraft, () => { drafts.delete(block.id); error = ''; focusEdit = block.id; render(); }));
       wrapper.append(edit);
     }
     const deletedDrafts = [...drafts].filter(([id]) => !report.blocks.some((block) => block.id === id));
@@ -86,6 +93,17 @@ export function mountEditor(container: HTMLElement, editor: Editor, options: Mou
     }
     releaseCards(root);
     nodes.push(article); root.replaceChildren(...nodes);
+    const opened = focusDraft, closed = focusEdit; focusDraft = null; focusEdit = null;
+    const target = opened !== null
+      ? Array.from(root.querySelectorAll<HTMLTextAreaElement>('textarea[data-draft-for]')).find((node) => node.dataset.draftFor === opened)
+      : closed !== null ? Array.from(root.querySelectorAll<HTMLElement>('button[data-edit-for]')).find((node) => node.dataset.editFor === closed)
+      : kept ? Array.from(root.querySelectorAll<HTMLElement>('button, select, textarea')).find((node) => controlKey(node) === kept.key) : undefined;
+    if (target) {
+      target.focus({ preventScroll: true });
+      const area = target as HTMLTextAreaElement;
+      if (opened !== null && target.tagName === 'TEXTAREA') area.setSelectionRange(area.value.length, area.value.length);
+      else if (kept && target.tagName === 'TEXTAREA' && kept.start !== null && kept.end !== null) area.setSelectionRange(kept.start, kept.end);
+    }
   };
   const unsubscribe = editor.subscribe(render);
   render();

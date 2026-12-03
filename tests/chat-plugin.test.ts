@@ -490,3 +490,16 @@ test('a document in the chat draws its card blocks with the host\'s card mounts,
   assert.equal(destroyed, 1);
   dom.window.close();
 });
+
+test('the card kind checks an inline document, so the model hears about a bad one', () => {
+  const kind = createEditorChatPlugin().cardKinds![0]!;
+  const good = report('Checked');
+  assert.deepEqual(kind.validate({ kind: EDITOR_CARD_KIND, document: good }), { ok: true });
+  const broken = { ...good, blocks: [{ id: 'b', type: 'mystery' }] };
+  const result = kind.validate({ kind: EDITOR_CARD_KIND, document: broken });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.match(result.error, /document\.blocks\[0\]\.type: Unknown property/);
+  // A service reference has no document to check, and the protocol's own rules still come first.
+  assert.deepEqual(kind.validate({ kind: EDITOR_CARD_KIND, service: { baseUrl: 'https://e.example.com', documentId: 'd' } }), { ok: true });
+  assert.equal(kind.validate({ kind: EDITOR_CARD_KIND }).ok, false);
+});

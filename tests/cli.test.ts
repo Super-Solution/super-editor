@@ -52,7 +52,10 @@ test('new creates a document from a template, refuses overwrite and bad input, a
     assert.equal(doc.revision, 1);
     assert.ok(doc.blocks.some(entry => entry.id === 'equity-summary-thesis'));
     const before = await readFile(file, 'utf8');
-    assert.equal((await run(['new', file, '--id', 'again'])).code, 1);
+    const again = await run(['new', file, '--id', 'again']);
+    assert.equal(again.code, 1);
+    assert.match(again.err, /already exists, so nothing was written/);
+    assert.doesNotMatch(again.err, /\.tmp|EEXIST/);
     assert.equal(await readFile(file, 'utf8'), before);
     assert.equal((await run(['new', join(directory, 'x.json')])).code, 2);
     assert.equal((await run(['new', join(directory, 'x.json'), '--id', 'x', '--template', 'crypto'])).code, 2);
