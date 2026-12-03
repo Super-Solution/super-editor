@@ -102,5 +102,6 @@ function ReportEditorSurface({ editor, actor = defaultActor, renderControls, ...
 // Rendering layer (blocks, charts, labels) and panels, plus the interaction layer.
 export * from './render/index.js';
 export * from './panels/index.js';
+export * from './annotations/index.js';
 export * from './interaction/index.js';
 export { OverlayPortal, PortalProvider, usePortalSetting, type PortalContainer } from './portal.js';

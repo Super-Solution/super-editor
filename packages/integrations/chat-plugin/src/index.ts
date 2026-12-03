@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 SUPER SOLUTION LABS INC
-import { LIMITS, createEditor, createReportService, validateDocument, type Actor, type AsyncReportService, type ReportService, type ResearchDocument } from '@supersolutions/super-editor-core';
-import { mountEditor, releaseCards, renderDocument, type PartialLabels } from '@supersolutions/super-editor-ui';
+import { LIMITS, createAnnotationBox, createEditor, createReportService, dropClip, isPromiseLike, markClipSent, pendingAnnotationClip, validateDocument, type Actor, type AnnotationBox, type AnnotationClipLike, type AnnotationRecord, type AsyncReportService, type ReportService, type ResearchDocument } from '@supersolutions/super-editor-core';
+import { attachAnnotations, mountEditor, releaseCards, renderDocument, type AnnotationLabels, type AnnotationsHandle, type PartialLabels } from '@supersolutions/super-editor-ui';
 import {
   EDITOR_CARD_KIND,
   editorCardKind,
@@ -50,6 +50,20 @@ export type EditorChatPluginOptions = {
    * are, for example `{ ...chartPlugin.mounts, ...plotPlugin.mounts }`. Without a mount a card shows its title and alt text.
    */
   cardMounts?: Readonly<Record<string, CardMount>>;
+  /**
+   * Comments pinned on documents, by people (select text, or comment mode) and by the agent (the `editor_*_annotation` tools). They are
+   * not part of the document: an export never has them. `false` turns annotations off (no layer on the cards, no tools). See docs/ANNOTATIONS.md.
+   */
+  annotations?: false | {
+    /** One box per document. Default: an in-memory box, which a reload forgets; use `initial` and `onChange` to keep them. */
+    box?: (documentId: string, service: ReportService | AsyncReportService) => AnnotationBox;
+    /** Records a document's box starts with (what `onChange` saved). Ignored when `box` is given. */
+    initial?: (documentId: string) => readonly AnnotationRecord[] | undefined;
+    /** Called after every change to a document's annotations, with all of them, for the host to save. */
+    onChange?: (documentId: string, records: AnnotationRecord[]) => void;
+    /** Strings of the annotation layer, for translation. */
+    labels?: Partial<AnnotationLabels>;
+  };
   /** Waits this long after the last edit before calling `onChange` (trailing; a pending call is flushed when the card is removed). Default 0: every revision. */
   debounceMs?: number;
 };
@@ -125,7 +139,51 @@ const editorCardKindChecked: typeof editorCardKind = {
   },
 };
 
-export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): ChatPlugin {
+/**
+ * What a chat host needs to carry people's annotations into their next message. `clips()` are the pinned comments waiting to go (one
+ * clip per document, in Super Chat's `AnnotationClip` shape); `subscribe` tells you when they change; `remove` is the person taking the
+ * chip off the composer, `sent` is the message going out. See docs/ANNOTATIONS.md for the few lines that connect it to Super Chat.
+ */
+export type EditorAnnotations = {
+  box(documentId: string): AnnotationBox | undefined;
+  clips(): AnnotationClipLike[];
+  subscribe(listener: () => void): () => void;
+  remove(clipId: string): void;
+  sent(clips: readonly AnnotationClipLike[]): void;
+};
+export type EditorChatPlugin = ChatPlugin & { annotations: EditorAnnotations };
+
+export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): EditorChatPlugin {
+  const annotationConfig = options.annotations === false ? null : options.annotations ?? {};
+  const boxes = new Map<string, { owner: object; box: AnnotationBox; stop(): void }>(), byService = new WeakMap<object, AnnotationBox>(), watchers = new Set<() => void>();
+  const lastSeen = new Map<string, { id: string; title: string; revision: number }>();
+  const changed = (): void => { for (const watcher of [...watchers]) { try { watcher(); } catch { /* a watcher cannot break a change */ } } };
+  /** The box of a document: kept while the same editor or service shows it, made again when the document is replaced. */
+  const boxFor = (documentId: string, owner: object, service: ReportService | AsyncReportService): AnnotationBox | undefined => {
+    if (!annotationConfig) return undefined;
+    const hit = boxes.get(documentId);
+    if (hit && hit.owner === owner) { byService.set(service, hit.box); return hit.box; }
+    hit?.stop();
+    const box = annotationConfig.box?.(documentId, service) ?? createAnnotationBox(service, { initial: annotationConfig.initial?.(documentId) ?? [] });
+    const stop = box.subscribe(() => { annotationConfig.onChange?.(documentId, box.snapshot()); changed(); });
+    boxes.delete(documentId);
+    boxes.set(documentId, { owner, box, stop });
+    if (boxes.size > MAX_KEPT_EDITORS) { const [oldest, entry] = boxes.entries().next().value as [string, { stop(): void }]; entry.stop(); boxes.delete(oldest); }
+    byService.set(service, box); changed();
+    return box;
+  };
+  const peek = (documentId: string, box: AnnotationBox): { id: string; title: string; revision: number } => {
+    const read = box.service.read();
+    if (!isPromiseLike(read)) { const known = { id: read.id, title: read.title, revision: read.revision }; lastSeen.set(documentId, known); return known; }
+    return lastSeen.get(documentId) ?? { id: documentId, title: documentId, revision: 0 };
+  };
+  const annotations: EditorAnnotations = {
+    box: (documentId) => boxes.get(documentId)?.box,
+    clips: () => [...boxes.entries()].flatMap(([documentId, { box }]) => { const clip = pendingAnnotationClip(box, { ...peek(documentId, box), id: documentId }); return clip ? [clip] : []; }),
+    subscribe(listener) { watchers.add(listener); return () => { watchers.delete(listener); }; },
+    remove(clipId) { const entry = boxes.get(clipId); if (entry) dropClip(entry.box, { marks: entry.box.pending() }); },
+    sent(clips) { for (const clip of clips) { const entry = boxes.get(clip.docId); if (entry) markClipSent(entry.box, clip); } },
+  };
   const allowedOrigins = normalizeOrigins(options.allowedServiceOrigins);
   const onScreen = new Map<string, EditorToolTarget>();
   const release = (id: string, target: EditorToolTarget): void => { if (onScreen.get(id) === target) onScreen.delete(id); };
@@ -148,6 +206,7 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): C
     let removeTheme: (() => void) | null = null;
     let themeKey = '';
     let inner: { destroy(): void } | null = null;
+    let layer: AnnotationsHandle | null = null;
     let controller: AbortController | null = null;
     let shown = '';
     let echoKey = '';
@@ -168,6 +227,8 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): C
       local = null;
       controller?.abort();
       controller = null;
+      layer?.destroy();
+      layer = null;
       inner?.destroy();
       inner = null;
       releaseCards(container);
@@ -180,16 +241,26 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): C
       // With a host theme the container carries the look; a theme attribute on the document would override what it inherits.
       const theme = readHostTheme(context.hostTheme) ? undefined : context.theme;
       const doc = container.ownerDocument;
-      const expose = (service: ReportService): void => {
-        const target = { service, writable: editable };
+      const expose = (service: ReportService, owner: object): void => {
+        const box = boxFor(checked.value.id, owner, service);
+        const target = { service, writable: editable, ...(box ? { annotations: box } : {}) };
         // Re-inserted so the newest card is the default target.
         onScreen.delete(checked.value.id);
         onScreen.set(checked.value.id, target);
         shownTarget = { id: checked.value.id, target };
       };
+      const attachLayer = (editor: ReturnType<typeof createEditor>, context: CardMountContext): AnnotationsHandle | null => {
+        const box = boxes.get(checked.value.id)?.box;
+        if (!box) return null;
+        // The container, not the document element: the classic editor draws its document again on every change.
+        return attachAnnotations(container, {
+          box, getDocument: () => editor.getSnapshot(), actor: options.actor ?? { id: 'chat-user' }, dock: false,
+          ...(options.annotations && options.annotations.labels ? { labels: options.annotations.labels } : {}), ...(context.locale ? { locale: context.locale } : {}),
+        });
+      };
       if (editable) {
         const editor = editorFor(checked.value);
-        expose(createReportService(editor));
+        expose(createReportService(editor), editor);
         local = { id: checked.value.id, editor };
         const unsubscribe = editor.subscribe(() => {
           pending = { document: editor.getSnapshot(), spec };
@@ -197,9 +268,12 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): C
         });
         const mounted = mountEditor(container, editor, { document: doc, ...(theme ? { theme } : {}), ...(context.locale ? { locale: context.locale } : {}), ...(options.labels ? { labels: options.labels } : {}), ...(options.cardMounts ? { cardMounts: options.cardMounts } : {}), actor: { id: options.actor?.id ?? 'chat-user', kind: 'human' } });
         inner = { destroy: () => { unsubscribe(); mounted.destroy(); } };
+        layer = attachLayer(editor, context);
       } else {
-        expose(createReportService(createEditor(checked.value)));
+        const viewer = editorFor(checked.value);
+        expose(createReportService(viewer), viewer);
         container.replaceChildren(renderDocument(checked.value, { document: doc, ...(theme ? { theme } : {}), ...(context.locale ? { locale: context.locale } : {}), ...(options.labels ? { labels: options.labels } : {}), ...(options.cardMounts ? { cardMounts: options.cardMounts } : {}) }));
+        layer = attachLayer(viewer, context);
       }
     };
 
@@ -284,8 +358,11 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): C
       const shown = onScreen.get(documentId);
       if (shown) return shown;
       const service = await options.resolveDocument?.(documentId);
-      return service ? { service, writable: true } : undefined;
+      if (!service) return undefined;
+      const box = boxFor(documentId, service, service);
+      return { service, writable: true, ...(box ? { annotations: box } : {}) };
     },
+    ...(annotationConfig ? { boxOf: (service: ReportService | AsyncReportService) => byService.get(service) } : {}),
     list: async () => Promise.all([...onScreen.entries()].map(async ([documentId, target]) => {
       const document = await target.service.read();
       return { documentId, title: document.title, revision: document.revision, writable: target.writable };
@@ -293,6 +370,7 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): C
   });
 
   return {
+    annotations,
     manifest: {
       manifestVersion: 0,
       name: '@supersolutions/super-editor-chat-plugin',

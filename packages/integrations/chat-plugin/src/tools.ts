@@ -2,11 +2,13 @@
 // Copyright 2026 SUPER SOLUTION LABS INC
 import {
   AGENT_ACTIONS,
+  annotationActionsFor,
   historyInputSchema,
   runAgentActionAsync,
   transactionInputSchema,
   type Actor,
   type AgentAction,
+  type AnnotationBox,
   type AsyncReportService,
   type ReportService,
 } from '@supersolutions/super-editor-core';
@@ -17,13 +19,15 @@ import { approvalWordingFor, type ToolApprovalWording } from './approvals.js';
 /** `approval` words the host's approval card for a tool that asks first; hosts that do not read it use their own. */
 export type AuthorizedPluginTool = PluginTool & { authority: PluginToolAuthority; approval?: (input: unknown) => ToolApprovalWording | undefined };
 
-export type EditorToolTarget = { service: ReportService | AsyncReportService; writable: boolean };
+export type EditorToolTarget = { service: ReportService | AsyncReportService; writable: boolean; annotations?: AnnotationBox };
 export type EditorToolHost = {
   /** The document a tool addresses; without an id, the most recent one on screen. */
   resolve(documentId: string | undefined): Promise<EditorToolTarget | undefined>;
   /** Documents on screen, newest last. */
   list(): Promise<{ documentId: string; title: string; revision: number; writable: boolean }[]>;
   actor: Actor;
+  /** The annotation box of a document's service. Without it the annotation tools are not offered. */
+  boxOf?(service: ReportService | AsyncReportService): AnnotationBox | undefined;
 };
 
 type Schema = Record<string, unknown>;
@@ -44,6 +48,8 @@ export function createEditorTools(host: EditorToolHost): AuthorizedPluginTool[] 
     inputSchema: Schema,
     access: { authority: PluginToolAuthority; confirm?: true },
     run: (service: ReportService | AsyncReportService, input: Record<string, unknown>) => unknown,
+    /** Annotations never change the document, so they work on one that is open read-only. */
+    readOnlyOk = false,
   ): AuthorizedPluginTool => ({
     name: `editor_${name}`,
     description,
@@ -58,13 +64,16 @@ export function createEditorTools(host: EditorToolHost): AuthorizedPluginTool[] 
       const target = await host.resolve(id);
       if (!target) return refuse(id === undefined ? 'No document is on screen.' : `Unknown document "${id}".`, 'Show a super-editor.document card first, or call editor_list_documents.');
       const revision = (await target.service.read()).revision;
-      if (access.authority !== 'read' && !target.writable) return refuse('This document is open read-only.', 'Show it with mode "edit" to change it.', revision);
+      if (access.authority !== 'read' && !readOnlyOk && !target.writable) return refuse('This document is open read-only.', 'Show it with mode "edit" to change it.', revision);
       // The host asks the user; a host that does not must not get a destructive change through.
       if (access.confirm && context.confirmed !== true) return refuse('This change needs the user\'s confirmation.', 'The host must ask the user before running this tool.', revision, { confirmationRequired: true });
       return run(target.service, input);
     },
   });
 
+  const annotationTools: AuthorizedPluginTool[] = host.boxOf
+    ? annotationActionsFor(service => host.boxOf!(service)!).map((action) => tool(action.name, action.description, action.inputSchema as Schema, authorityOf(action), (service, input) => action.run(service as ReportService, input, { actor: host.actor }), true))
+    : [];
   return [
     {
       name: 'editor_list_documents',
@@ -74,6 +83,7 @@ export function createEditorTools(host: EditorToolHost): AuthorizedPluginTool[] 
       run: async () => ({ ok: true, documents: await host.list() }),
     },
     tool('read_document', 'Read the entire versioned document: every block with its version, the citations and the revision. Large documents are expensive: prefer editor_get_outline, editor_find_blocks and editor_get_block. Read-only.', { type: 'object', properties: {}, additionalProperties: false }, { authority: 'read' }, (service) => service.read()),
+    ...annotationTools,
     ...AGENT_ACTIONS.map((action) => tool(action.name, action.description, action.inputSchema as Schema, authorityOf(action), (service, input) => runAgentActionAsync(service, action.name, input, { actor: host.actor }))),
     tool('apply_transaction', 'Apply an atomic Core transaction: every operation type, one revision, all or nothing. Use baseRevision and expectedVersion; a stale edit is refused and changes nothing. Prefer the narrower tools when they fit.', transactionInputSchema as Schema, { authority: 'act', confirm: true }, (service, input) => {
       const transaction = input.transaction;

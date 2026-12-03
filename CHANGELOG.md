@@ -4,6 +4,10 @@ All notable changes to the ten `@supersolutions/super-editor-*` packages (releas
 
 ## Unreleased
 
+### Added
+
+- **Annotations: comments pinned on a document** (`-core`, `-ui`, `-react`, `-chat-plugin`). An agent can comment on a passage or block like a margin comment, and a person can select words (or click a block in comment mode) to mark a place. Annotations live in a sidecar `AnnotationBox`, not in the document, so no export (Word, PDF, Markdown, HTML, JSON) carries them and `schemaVersion: 1` is unchanged. Core adds `createAnnotationBox`, `locateAnnotation` (each place reports `ok`, `moved`, `edited` or `orphaned` after edits) and five transport actions (`add_annotation`, `list_annotations`, `reply_annotation`, `resolve_annotation`, `delete_annotation`); an agent can reply but cannot resolve a person's comment. The UI adds `attachAnnotations` (selection bubble, comment mode, highlights, pins, thread, dock), React adds the `annotations` prop on `ReportView` and `ReportEditor`, `<Annotations>` and `useAnnotations`, and the chat plugin adds the `editor_*_annotation` tools, an `annotations` option and `plugin.annotations`, which turns a person's pending comments into one Super Chat attachment chip ("1 annotation") for the next message. See [docs/ANNOTATIONS.md](docs/ANNOTATIONS.md).
+
 ### Fixed
 
 - **The chat card checks an inline document** (`@supersolutions/super-editor-chat-plugin`). `visualize` told a model `ok: true` for a card whose document was not valid (a block with a wrong property, a missing field) while the reader saw "Required property is missing." in place of the document. The card kind now runs `validateDocument` and answers `ok: false` with each issue's path, message and hint (the first five), so the model corrects the document in the same turn.

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { Actor, Block, BlockContent, ChartSpec, ResearchDocument } from '@supersolutions/super-editor-core';
 import type { Labels, SharedRenderOptions } from '@supersolutions/super-editor-ui';
+import type { AnnotationsConfig } from '../annotations/Annotations.js';
 
 export type ReactRenderContext = {
   report: ResearchDocument; options: ReportViewProps; labels: Labels;
@@ -37,4 +38,10 @@ export type ReportViewProps = SharedRenderOptions & {
   lastActor?: Actor['kind'] | undefined;
   /** Turn off the polite live announcement when the revision changes. */
   announce?: boolean | undefined;
+  /**
+   * Comments pinned on the document, kept in an `AnnotationBox` (core). The commented words are highlighted, each annotation has a pin
+   * in the margin and a thread, and people comment by selecting text or with comment mode. Annotations are not part of the document
+   * and never reach an export. See docs/ANNOTATIONS.md.
+   */
+  annotations?: AnnotationsConfig | undefined;
 };

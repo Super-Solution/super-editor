@@ -93,6 +93,7 @@ const WORDING: Record<string, (input: Record<string, unknown>) => ToolApprovalWo
       confirmLabel: 'Apply',
     };
   },
+  delete_annotation: () => ({ title: 'Delete this comment?', description: 'A comment on this document will be deleted, with its replies. The document itself does not change.', confirmLabel: 'Delete', danger: true }),
   undo: () => ({ title: 'Undo the last edit?', description: 'Your latest edit to this document will be undone.', confirmLabel: 'Undo' }),
   redo: () => ({ title: 'Redo the edit?', description: 'The edit you just undid will be made again.', confirmLabel: 'Redo' }),
 };

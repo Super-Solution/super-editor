@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright 2026 SUPER SOLUTION LABS INC */
+/*
+ * Annotations: comments pinned on a document. They are drawn over the page (highlights, pins, a thread, a bubble beside a selection,
+ * a dock) and are never part of the document, so none of this is in the document's DOM and none of it prints.
+ * Colors: --se-annotation (a person's), --se-annotation-agent (an agent's), --se-annotation-active (the open thread).
+ */
+::highlight(se-annotation-human) { background-color: var(--se-annotation, rgba(250, 204, 21, .3)); }
+::highlight(se-annotation-agent) { background-color: var(--se-annotation-agent, rgba(108, 74, 242, .2)); }
+::highlight(se-annotation-active) { background-color: var(--se-annotation-active, rgba(250, 204, 21, .6)); text-decoration: underline; text-decoration-thickness: 2px; }
+::highlight(se-annotation-draft) { background-color: var(--se-annotation-active, rgba(108, 74, 242, .3)); }
+
+[data-se-annotating] { cursor: crosshair !important; }
+[data-se-annotating] * { cursor: crosshair !important; }
+
+.se-ann-layer { position: fixed; inset: 0; z-index: var(--se-z-annotations, 40); pointer-events: none; box-sizing: border-box; color: var(--se-text); font: 13px/1.45 var(--se-font-sans); }
+.se-ann-layer *, .se-ann-layer *::before, .se-ann-layer *::after { box-sizing: border-box; }
+.se-ann-pins, .se-ann-pop, .se-ann-bubble, .se-ann-dock { pointer-events: auto; }
+.se-ann-pins { position: absolute; inset: 0; pointer-events: none; }
+.se-ann-pin, .se-ann-pop, .se-ann-bubble { position: absolute; top: 0; left: 0; }
+.se-ann-pin {
+  pointer-events: auto; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; font: 600 11px/1 var(--se-font-sans); font-variant-numeric: tabular-nums;
+  color: var(--se-text); background: var(--se-surface); border: 2px solid var(--se-tone-warning, #9a6400); border-radius: 12px 12px 12px 3px; box-shadow: var(--se-shadow); cursor: pointer;
+}
+.se-ann-pin[hidden] { display: none; }
+.se-ann-pin[data-kind="agent"] { border-color: var(--se-accent); }
+.se-ann-pin[data-state="resolved"] { opacity: .65; border-color: var(--se-border-strong); color: var(--se-muted); }
+.se-ann-pin[data-place="edited"], .se-ann-pin[data-place="orphaned"] { border-style: dashed; }
+.se-ann-pin[data-active="true"] { background: var(--se-text); color: var(--se-surface); }
+.se-ann-pin:focus-visible, .se-ann-button:focus-visible, .se-ann-bubble-button:focus-visible, .se-ann-dock-button:focus-visible, .se-ann-row:focus-visible, .se-ann-close:focus-visible, .se-ann-input:focus-visible { outline: 2px solid var(--se-focus); outline-offset: 2px; }
+
+.se-ann-pop { max-height: min(70vh, 560px); overflow: auto; padding: .75rem; background: var(--se-surface); border: 1px solid var(--se-border); border-radius: var(--se-radius-lg); box-shadow: var(--se-shadow); }
+.se-ann-pop[hidden], .se-ann-bubble[hidden] { display: none; }
+.se-ann-close { position: absolute; top: .35rem; right: .45rem; width: 1.6rem; height: 1.6rem; padding: 0; border: 0; border-radius: var(--se-radius-sm); background: transparent; color: var(--se-muted); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.se-ann-close:hover { background: var(--se-hover); color: var(--se-text); }
+.se-ann-quote { margin: 0 1.6rem .6rem 0; padding: .2rem .6rem; border-left: 3px solid var(--se-tone-warning, #9a6400); color: var(--se-muted); font-style: italic; overflow-wrap: anywhere; }
+.se-ann-message { margin: 0 0 .65rem; }
+.se-ann-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; }
+.se-ann-time { color: var(--se-muted); font-size: 11px; }
+.se-ann-badge { padding: 0 .4rem; border-radius: var(--se-radius-pill); background: var(--se-subtle); color: var(--se-muted); font-size: 11px; }
+.se-ann-message[data-kind="agent"] .se-ann-badge { background: var(--se-accent); color: var(--se-accent-contrast); }
+.se-ann-text { margin: .15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.se-ann-note { margin: 0 0 .6rem; color: var(--se-muted); font-size: 12px; }
+.se-ann-warn { color: var(--se-tone-warning, #9a6400); }
+.se-ann-error { color: var(--se-error, #c2362b); }
+.se-ann-resolved { font-style: italic; }
+.se-ann-check { display: flex; align-items: center; gap: .35rem; margin: 0 0 .6rem; font-size: 12px; color: var(--se-muted); }
+.se-ann-input { display: block; width: 100%; margin: 0 0 .5rem; padding: .45rem .55rem; font: inherit; color: var(--se-text); background: var(--se-bg); border: 1px solid var(--se-border-strong); border-radius: var(--se-radius-sm); resize: vertical; }
+.se-ann-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.se-ann-button, .se-ann-bubble-button, .se-ann-dock-button {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 2rem; padding: .3rem .7rem; font: 500 13px/1.2 var(--se-font-sans); color: var(--se-text);
+  background: var(--se-surface); border: 1px solid var(--se-border-strong); border-radius: var(--se-radius-sm); cursor: pointer;
+}
+.se-ann-button:hover, .se-ann-bubble-button:hover, .se-ann-dock-button:hover { background: var(--se-hover); }
+.se-ann-button:disabled { opacity: .5; cursor: default; }
+.se-ann-primary { background: var(--se-accent); color: var(--se-accent-contrast); border-color: var(--se-accent); }
+.se-ann-primary:hover:not(:disabled) { background: var(--se-accent); filter: brightness(1.08); }
+.se-ann-danger { margin-left: auto; color: var(--se-error, #c2362b); }
+.se-ann-link { border: 0; background: transparent; text-decoration: underline; min-height: 0; padding: .2rem .3rem; }
+
+.se-ann-bubble { padding: .25rem; background: var(--se-surface); border: 1px solid var(--se-border); border-radius: var(--se-radius); box-shadow: var(--se-shadow); }
+.se-ann-bubble-button { border: 0; min-height: 1.9rem; }
+.se-ann-bubble-button::before { content: ''; width: .95rem; height: .95rem; background: currentColor; mask: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6A1.5 1.5 0 0 1 12.5 11H7l-3 3v-3h-.5A1.5 1.5 0 0 1 2 9.5z'/%3E%3C/svg%3E"); -webkit-mask: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6A1.5 1.5 0 0 1 12.5 11H7l-3 3v-3h-.5A1.5 1.5 0 0 1 2 9.5z'/%3E%3C/svg%3E"); }
+
+.se-ann-dock { position: absolute; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: .4rem; max-width: min(420px, calc(100vw - 32px)); }
+.se-ann-dock-button { border-radius: var(--se-radius-pill); box-shadow: var(--se-shadow); }
+.se-ann-dock-button[aria-pressed="true"] { background: var(--se-text); color: var(--se-surface); }
+.se-ann-list { flex: 0 0 100%; display: grid; gap: 2px; max-height: 50vh; overflow: auto; padding: .35rem; background: var(--se-surface); border: 1px solid var(--se-border); border-radius: var(--se-radius-lg); box-shadow: var(--se-shadow); }
+.se-ann-row { display: grid; gap: .1rem; width: 100%; padding: .4rem .55rem; text-align: left; font: inherit; color: var(--se-text); background: transparent; border: 0; border-radius: var(--se-radius-sm); cursor: pointer; }
+.se-ann-row:hover { background: var(--se-hover); }
+.se-ann-row span { color: var(--se-muted); overflow-wrap: anywhere; }
+.se-ann-row[data-state="resolved"] { opacity: .6; }
+
+@media (max-width: 480px) {
+  .se-ann-pop { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto !important; max-height: 70vh; transform: none !important; border-radius: var(--se-radius-lg) var(--se-radius-lg) 0 0; }
+  .se-ann-dock { left: 12px; right: 12px; bottom: 12px; }
+  .se-ann-layer:has(.se-ann-pop:not([hidden])) .se-ann-dock { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) { .se-ann-pin { transition: background-color .12s; } }
+@media print {
+  .se-ann-portal { display: none !important; }
+  ::highlight(se-annotation-human), ::highlight(se-annotation-agent), ::highlight(se-annotation-active), ::highlight(se-annotation-draft) { background-color: transparent; text-decoration: none; }
+}

@@ -195,6 +195,17 @@ Some servers offer three more tools: `propose_transaction`, `list_proposals` and
 - **Only a person resolves.** `resolve_proposal` accepts (it applies your transaction, recorded under your actor, and needs the reviewer's `expectedRevision`) or rejects. A call from an agent is refused with `path: "actor"`; do not retry it, tell the user a proposal is waiting. Repeating the same decision is safe (`duplicate: true`); a resolved proposal is never reversed.
 - **What it is not.** Proposals live in the server's memory, not in the document: a restart forgets them (what was accepted is in the document's revision history). Accepting is all-or-nothing for the whole transaction: there is no accept-this-change-but-not-that-one yet, so propose small, separate transactions when a reviewer may want to take only some. There is no comment thread and no word-level diff in these tools. For one `ProposalReview` panel per proposal in your own UI, `box.get(id).transaction` is the proposal to hand it.
 
+## Commenting on a place instead of editing it
+
+When the host offers annotation tools (`add_annotation`, `list_annotations`, `reply_annotation`, `resolve_annotation`, `delete_annotation`; in a chat they are `editor_*_annotation`), use them to flag a question, a missing source or a doubt without touching the text.
+
+- `add_annotation` takes `anchors: [{ blockId, quote? }]` and a `body`. Copy `quote` exactly from the block (line breaks and repeated spaces do not matter); leave it out to comment on the whole block. It is refused when the block does not exist or does not contain the words: read the block again.
+- Annotations are not part of the document: they do not change the revision and never appear in an export, so they cannot conflict with an edit and do not need `expectedRevision`.
+- Read `list_annotations` before you edit a block a person commented on. People's open comments are the ones to answer; `state` tells you whether the place is still where it was (`ok`), `moved`, `edited` or `orphaned`.
+- You can reply to anything, but only a person resolves their own comment. Reply with what you did; do not retry a refused resolve.
+
+See [ANNOTATIONS.md](ANNOTATIONS.md).
+
 ## Limits
 
 | Limit | Value |
