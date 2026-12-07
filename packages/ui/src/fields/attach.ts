@@ -217,7 +217,9 @@ export function attachFields(root: HTMLElement, options: AttachFieldsOptions): F
   const dockButtons = new Map<string, HTMLButtonElement>();
   let list: HTMLElement | null = null, summary: HTMLButtonElement | null = null, expanded = false;
   if (dock) {
+    // A host's own element takes the look of the page around it (`super-editor` carries the colors) and sits where the host put it.
     dock.classList.add('se-field-dock'); dock.setAttribute('role', 'region');
+    if (dockHost) dock.classList.add('super-editor', 'se-field-dock--inline');
     summary = element(doc, 'button', undefined, 'se-field-summary'); summary.type = 'button'; summary.setAttribute('aria-expanded', 'false');
     list = element(doc, 'ul', undefined, 'se-field-list'); list.hidden = true;
     dock.append(summary, list);

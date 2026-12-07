@@ -27,6 +27,8 @@
 .se-field-primary { color: var(--se-on-accent, #fff); background: var(--se-accent, #2563eb); border-color: var(--se-accent, #2563eb); }
 .se-field-button:disabled, .se-field-input:disabled { opacity: .5; cursor: default; }
 .se-field-dock { position: absolute; right: 12px; bottom: 12px; max-width: min(320px, calc(100vw - 24px)); overflow: hidden; }
+.se-field-dock--inline { position: static; max-width: none; pointer-events: auto; font: 13px/1.4 var(--se-font-sans); color: var(--se-text); }
+.se-field-dock--inline *, .se-field-dock--inline *::before, .se-field-dock--inline *::after { box-sizing: border-box; }
 .se-field-summary { display: block; width: 100%; padding: 8px 12px; font: 600 13px/1.2 var(--se-font-sans); color: var(--se-text); text-align: start; background: transparent; border: 0; cursor: pointer; }
 .se-field-list { margin: 0; padding: 0 0 4px; list-style: none; max-height: 40vh; overflow: auto; border-top: 1px solid var(--se-border); }
 .se-field-open { display: block; width: 100%; padding: 6px 12px; font: inherit; text-align: start; color: var(--se-text); background: transparent; border: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
