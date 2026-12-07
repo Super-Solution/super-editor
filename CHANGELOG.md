@@ -2,6 +2,12 @@
 
 All notable changes to the ten `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## Unreleased
+
+### Added
+
+- **Suggested changes, shown as tracked changes** (`-core`, `-ui`, `-react`). A host gives `{ id, quote, replacement }` and the document shows it the way Word shows a tracked change: the words that go struck through, the words that come highlighted right after them, a ✓ and a ✗ beside the change. Core adds `previewSuggestions` (pure: a marked copy of the document and where each change is; one it cannot place comes back with a reason, never guessed), the UI adds `attachSuggestions` (the buttons and the paint, over the page, never in the document or an export), and React adds the `suggestions` prop on `ReportView` and `<Suggestions>`. Accepting and rejecting are the host's callbacks. See [docs/SUGGESTIONS.md](docs/SUGGESTIONS.md).
+
 ## 0.11.0
 
 ### Added

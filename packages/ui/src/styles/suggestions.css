@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright 2026 SUPER SOLUTION LABS INC */
+/*
+ * Suggested changes: the words to go struck through, the words to come highlighted, a ✓ and a ✗ beside each. The struck and the added
+ * words are in the rendered document itself (see previewSuggestions); this paints them stronger where the browser can, and draws the buttons
+ * over the page, never in it, so none of it prints.
+ * Colors: --se-suggestion-del, --se-suggestion-ins, --se-suggestion-active.
+ */
+::highlight(se-suggestion-del) { color: var(--se-suggestion-del, #b3261e); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+::highlight(se-suggestion-ins) { background-color: var(--se-suggestion-ins, rgba(46, 160, 67, .25)); }
+::highlight(se-suggestion-active) { background-color: var(--se-suggestion-active, rgba(46, 160, 67, .45)); text-decoration: underline; text-decoration-thickness: 2px; }
+
+.se-sug-layer { position: fixed; inset: 0; z-index: var(--se-z-annotations, 40); pointer-events: none; box-sizing: border-box; font: 13px/1 var(--se-font-sans); }
+.se-sug-layer *, .se-sug-layer *::before, .se-sug-layer *::after { box-sizing: border-box; }
+.se-sug { position: absolute; top: 0; left: 0; display: inline-flex; gap: 2px; padding: 2px; pointer-events: auto; background: var(--se-surface); border: 1px solid var(--se-border-strong); border-radius: var(--se-radius-pill, 999px); box-shadow: var(--se-shadow); }
+.se-sug[hidden] { display: none; }
+.se-sug-button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; font: 600 13px/1 var(--se-font-sans); color: var(--se-muted); background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+.se-sug-accept:hover:not(:disabled), .se-sug-accept:focus-visible { background: var(--se-suggestion-ins, rgba(46, 160, 67, .25)); color: var(--se-text); }
+.se-sug-reject:hover:not(:disabled), .se-sug-reject:focus-visible { background: color-mix(in srgb, var(--se-suggestion-del, #b3261e) 18%, transparent); color: var(--se-text); }
+.se-sug-button:focus-visible { outline: 2px solid var(--se-focus); outline-offset: 1px; }
+.se-sug-button:disabled { opacity: .45; cursor: default; }
+@media print { .se-sug-portal { display: none !important; } }

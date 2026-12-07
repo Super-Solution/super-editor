@@ -103,5 +103,6 @@ function ReportEditorSurface({ editor, actor = defaultActor, renderControls, ...
 export * from './render/index.js';
 export * from './panels/index.js';
 export * from './annotations/index.js';
+export * from './suggestions/index.js';
 export * from './interaction/index.js';
 export { OverlayPortal, PortalProvider, usePortalSetting, type PortalContainer } from './portal.js';
