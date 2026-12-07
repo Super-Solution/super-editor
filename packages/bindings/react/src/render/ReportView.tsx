@@ -4,13 +4,14 @@
 import { Component, memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, MutableRefObject } from 'react';
 import type { Block, Citation, ResearchDocument } from '@supersolutions/super-editor-core';
-import { blockText } from '@supersolutions/super-editor-core';
+import { blockText, previewSuggestions } from '@supersolutions/super-editor-core';
 import { citationsKey, formatInstant, hostOf, outlineKey, renderRoots, template, dependsOnDocument, VIRTUALIZE_THRESHOLD } from '@supersolutions/super-editor-ui';
 import type { Labels } from '@supersolutions/super-editor-ui';
 import { DefaultBlockView, SafeLink } from './blocks.js';
 import { LabelsContext, useResolvedLabels } from './context.js';
 import { DocumentSkeleton } from '../panels/Skeleton.js';
 import { Annotations } from '../annotations/Annotations.js';
+import { Suggestions } from '../suggestions/Suggestions.js';
 import type { ReactRenderContext, ReportViewProps } from './types.js';
 
 /** Catches a render error in one block so the rest of the document stays usable. */
@@ -58,6 +59,8 @@ type Shared = {
   citationsKey: string; outlineKey: string;
   virtual: boolean; eagerIds: Set<string>;
   marks: { added: Set<string>; changed: Set<string>; moved: Set<string> };
+  /** Per block, what the suggestion preview put in it: the block's own version does not change when a suggestion is accepted or dropped. */
+  suggested: Map<string, string>;
   findKey: (block: Block) => string;
 };
 
@@ -90,7 +93,7 @@ function BlockNodeImpl({ block, shared }: NodeProps): ReactNode {
 }
 function memoKeyFor(block: Block, shared: Shared): string {
   const dependency = dependsOnDocument(block);
-  return [block.id, block.version, block.updatedAt, shared.epoch, shared.virtual ? 'v' : '', dependency === 'toc' ? shared.outlineKey : dependency === 'citations' ? shared.citationsKey : '', shared.marks.added.has(block.id) ? 'a' : shared.marks.changed.has(block.id) ? 'c' : shared.marks.moved.has(block.id) ? 'm' : '', shared.findKey(block), shared.children.get(block.id)?.map((child) => memoKeyFor(child, shared)).join(',') ?? ''].join('|');
+  return [block.id, block.version, block.updatedAt, shared.epoch, shared.virtual ? 'v' : '', dependency === 'toc' ? shared.outlineKey : dependency === 'citations' ? shared.citationsKey : '', shared.marks.added.has(block.id) ? 'a' : shared.marks.changed.has(block.id) ? 'c' : shared.marks.moved.has(block.id) ? 'm' : '', shared.suggested.get(block.id) ?? '', shared.findKey(block), shared.children.get(block.id)?.map((child) => memoKeyFor(child, shared)).join(',') ?? ''].join('|');
 }
 const BlockNode = memo(BlockNodeImpl, (previous, next) => previous.memoKey === next.memoKey);
 
@@ -133,7 +136,14 @@ function useAnnouncement(report: ResearchDocument, labels: Labels, enabled: bool
  * the rest; documents over 300 blocks mount blocks only near the viewport; each block has its own error boundary.
  */
 export function ReportView(props: ReportViewProps): ReactNode {
-  const report = props.document;
+  const suggestionItems = props.suggestions?.items;
+  const preview = useMemo(() => suggestionItems ? previewSuggestions(props.document, suggestionItems) : null, [props.document, suggestionItems]);
+  const report = preview?.document ?? props.document;
+  const suggested = useMemo(() => {
+    const keys = new Map<string, string>();
+    for (const placement of preview?.placements ?? []) if (placement.status === 'shown' && placement.blockId) keys.set(placement.blockId, `${keys.get(placement.blockId) ?? ''}${placement.id}:${placement.deleted}>${placement.inserted};`);
+    return keys;
+  }, [preview]);
   const labels = useResolvedLabels(props.labels);
   const contextRef = useRef<ReactRenderContext>(null as unknown as ReactRenderContext);
   const context: ReactRenderContext = { report, options: props, labels, renderDefaultBlock: (block) => <DefaultBlockView block={block} context={contextRef.current}>{null}</DefaultBlockView> };
@@ -162,7 +172,7 @@ export function ReportView(props: ReportViewProps): ReactNode {
   const threshold = props.virtualize === false ? Infinity : typeof props.virtualize === 'number' ? props.virtualize : VIRTUALIZE_THRESHOLD;
   const virtual = report.blocks.length > threshold;
   const eagerIds = new Set(report.blocks.slice(0, 40).map((block) => block.id));
-  const shared: Shared = { contextRef, children, epoch, citationsKey: cKey, outlineKey: oKey, virtual, eagerIds, marks, findKey };
+  const shared: Shared = { contextRef, children, epoch, citationsKey: cKey, outlineKey: oKey, virtual, eagerIds, marks, suggested, findKey };
   const announcement = useAnnouncement(report, labels, props.announce !== false, props.lastActor);
 
   const titleId = `${report.id}-title`;
@@ -183,6 +193,7 @@ export function ReportView(props: ReportViewProps): ReactNode {
       </>}
       <div className="se-sr" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
       {props.annotations ? <Annotations document={report} {...props.annotations} /> : null}
+      {props.suggestions && preview ? <Suggestions placements={preview.placements} {...props.suggestions} /> : null}
     </article>
   </LabelsContext.Provider>;
 }

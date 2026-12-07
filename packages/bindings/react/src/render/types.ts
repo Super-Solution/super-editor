@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { Actor, Block, BlockContent, ChartSpec, ResearchDocument } from '@supersolutions/super-editor-core';
 import type { Labels, SharedRenderOptions } from '@supersolutions/super-editor-ui';
 import type { AnnotationsConfig } from '../annotations/Annotations.js';
+import type { SuggestionsConfig } from '../suggestions/Suggestions.js';
 
 export type ReactRenderContext = {
   report: ResearchDocument; options: ReportViewProps; labels: Labels;
@@ -44,4 +45,10 @@ export type ReportViewProps = SharedRenderOptions & {
    * and never reach an export. See docs/ANNOTATIONS.md.
    */
   annotations?: AnnotationsConfig | undefined;
+  /**
+   * Suggested changes shown as tracked changes: the words to go struck through, the words to come highlighted, a ✓ and a ✗ beside each
+   * (see `previewSuggestions` and `attachSuggestions`). `document` stays the real document: the view draws a marked copy and never
+   * saves it, and accepting is the host's (`onAccept`). Read-only views only: `ReportEditor` does not take it.
+   */
+  suggestions?: SuggestionsConfig | undefined;
 };
