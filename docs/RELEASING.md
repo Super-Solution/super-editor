@@ -59,7 +59,9 @@ manifest are written under `artifacts/release/`. CI requires a clean tree.
 
 ## Bumping the version
 
-All ten packages move together, so a version change touches the root workspace, ten manifests, every internal exact dependency and the `publishConfig.tag`. `scripts/bump-version.mjs` does exactly that and nothing else:
+All eleven packages move together. `scripts/bump-version.mjs` updates the
+root version, package manifests, exact workspace dependency versions and
+`publishConfig.tag`:
 
 ```sh
 node scripts/bump-version.mjs 0.2.0
@@ -73,9 +75,17 @@ It accepts only a stable version (`1.2.3`, channel `latest`) or a prerelease of 
 
 ## Manual release
 
-After reviewed code is merged to `main`, an authorized repository operator runs **Publish npm packages** using `workflow_dispatch`, selecting `main`, the exact committed version, and its matching channel. There is no push/PR publication trigger. An input cannot change the package version: a new version requires a reviewed commit updating all ten manifests, internal exact dependency versions, root version, publishConfig tag and lockfile.
+After reviewed code is merged to `main`, an authorized repository operator
+runs **Publish npm packages** using `workflow_dispatch`, selecting `main`,
+the exact committed version and its matching channel. A new version requires
+a reviewed commit updating the manifests, exact dependencies, root version,
+publish tag and lockfile.
 
-The workflow checks out the exact requested commit and runs the complete checks itself. The same job publishes its locally verified ten tarballs and manifest; no Actions artifact upload/download is needed. Publication verifies the source SHA, manifest identity, package order, byte size, SHA256 and SHA512 integrity before any npm write. Release order is core -> opc -> docx -> ui -> react -> element -> chat-plugin -> api -> mcp -> cli. All registry preflights finish before the first publish.
+The workflow verifies the requested commit and publishes the eleven locally
+verified tarballs in the same job. It verifies the source SHA, manifest
+identity, package order, byte size, SHA256 and SHA512 integrity before
+publication. The order is core, opc, docx, ui, react, react-native, element,
+chat-plugin, api, mcp and cli. Registry preflights finish before publication.
 
 A version already on npm with different bytes causes an error; it is never overwritten. On retry after a partial release, an existing version with identical integrity is skipped. Missing versions are published in order. There is no unpublish, force, permission-bypass or automated rollback. A partial release can happen if the registry/authentication fails mid-run; correct the external problem and re-run the same verified commit, or review a new version. Published immutable bytes cannot be edited in place.
 
