@@ -167,7 +167,7 @@ export function guessFieldKind(label: string): FieldKind {
 function guessLabel(unit: string, start: number, end: number): string {
   const match = unit.slice(start, end), prompt = /(?:待填|請填寫?|填寫|請輸入|請補|待補)\s*[:：]?\s*([^】\]］〕]*)[】\]］〕]$/u.exec(match)?.[1]?.trim() ?? /^\[(?:insert|enter|fill in)\s+([^\]]*)\]$/iu.exec(match)?.[1]?.trim();
   if (prompt) return clip(prompt, FIELD_LIMITS.label);
-  const before = unit.slice(0, start), lead = /([^\s：:，,。；;、]{1,16})\s*[:：]\s*$/u.exec(before)?.[1];
+  const before = unit.slice(0, start), lead = /([^\s：:，,。；;、（(［\[【〔《「『]{1,16})\s*[:：]\s*$/u.exec(before)?.[1];
   if (lead) return lead;
   const tail = /([^\s，,。；;、:：]{1,8})$/u.exec(before)?.[1] ?? '', head = /^([^\s，,。；;、:：_＿]{1,4})/u.exec(unit.slice(end))?.[1] ?? '';
   return `${tail}＿${head}`.trim() || '＿';
