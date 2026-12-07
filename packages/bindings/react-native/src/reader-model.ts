@@ -107,6 +107,18 @@ export function annotationAnchors(document: ResearchDocument, records: readonly 
   return result;
 }
 
+/** Keep the selected thread open when its anchor moves to another block or the detached list. */
+export function findAnnotationThread(anchors: ReaderAnnotations, blockId: string | null, threadId: string | undefined) {
+  if (threadId === undefined) return;
+  const nearby = anchors.get(blockId)?.find(note => note.record.id === threadId);
+  if (nearby) return nearby;
+  for (const [anchorId, notes] of anchors) {
+    if (anchorId === blockId) continue;
+    const moved = notes.find(note => note.record.id === threadId);
+    if (moved) return moved;
+  }
+}
+
 export function fieldAnchors(document: ResearchDocument, records: readonly FieldRecord[]): ReaderFields {
   const relevant = records.filter(record => record.documentId === document.id);
   const locations = locateFields(document, relevant);

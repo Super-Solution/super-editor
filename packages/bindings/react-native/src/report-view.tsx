@@ -48,7 +48,12 @@ function ReportContent({ original, options, theme, labels }: {
 }): ReactNode {
   const { annotations, suggestions, fields, locale } = options;
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(() => new Map());
-  const [comment, setComment] = useState<CommentTarget>();
+  const [comment, setComment] = useState<{
+    target: CommentTarget;
+    box: NonNullable<ReportViewProps['annotations']>['box'];
+    actorId: string | undefined;
+    actorKind: string | undefined;
+  }>();
   const [target, setTarget] = useState<string>();
   const list = useRef<FlatList<ReaderRow>>(null);
   const retry = useRef<{ timer?: ReturnType<typeof setTimeout>; attempts: number }>({ attempts: 0 });
@@ -75,6 +80,18 @@ function ReportContent({ original, options, theme, labels }: {
   }, [placements]);
   const reportContext = {
     report, theme, labels, ...(locale ? { locale } : {}),
+  };
+  const annotationActor = annotations?.actor;
+  if (comment && (comment.box !== annotations?.box || comment.actorId !== annotationActor?.id || comment.actorKind !== annotationActor?.kind)) {
+    setComment(undefined);
+  }
+  const openComment = (blockId: string | null, id?: string): void => {
+    if (annotations) setComment({
+      target: { blockId, ...(id === undefined ? {} : { id }) },
+      box: annotations.box,
+      actorId: annotationActor?.id,
+      actorKind: annotationActor?.kind,
+    });
   };
 
   const announcePlacements = suggestions?.onPlacements;
@@ -132,7 +149,7 @@ function ReportContent({ original, options, theme, labels }: {
       {citationNames.length ? <Text style={{ color: theme.muted }}>{labels.sources} · {citationNames.join(' · ')}</Text> : null}
       {notes?.length || annotations?.actor ? <CommentPins notes={notes ?? []} context={context}
         canAdd={Boolean(annotations?.actor)}
-        onOpen={id => setComment({ blockId: block.id, ...(id === undefined ? {} : { id }) })} /> : null}
+        onOpen={id => openComment(block.id, id)} /> : null}
       {suggestions && changes ? changes.map(placement => <SuggestionActions key={placement.id} placement={placement}
         config={suggestions} context={context} />) : null}
       {fields && fieldEntries ? <FieldValues entries={fieldEntries} config={fields} context={context} /> : null}
@@ -157,7 +174,7 @@ function ReportContent({ original, options, theme, labels }: {
   const footer = !options.loading && (sources || detachedNotes || detachedFields || detachedChanges) ? <View style={{ gap: 10 }}>
     {sources}
     {detachedNotes ? <CommentPins notes={detachedNotes} context={reportContext} canAdd={false}
-      onOpen={id => setComment({ blockId: null, ...(id === undefined ? {} : { id }) })} /> : null}
+      onOpen={id => openComment(null, id)} /> : null}
     {detachedFields && fields ? <FieldValues entries={detachedFields} config={fields} context={reportContext} /> : null}
     {detachedChanges && suggestions ? detachedChanges.map(placement => <SuggestionActions key={placement.id}
       placement={placement} config={suggestions} context={reportContext} />) : null}
@@ -179,8 +196,8 @@ function ReportContent({ original, options, theme, labels }: {
       {...(empty === null || empty === false ? {} : { ListEmptyComponent: <View>{empty}</View> })}
       {...(footer === null ? {} : { ListFooterComponent: footer })}
     />
-    {comment && annotations ? <CommentSheet key={comment.id ?? comment.blockId ?? 'detached'}
-      target={comment} notes={notesByBlock.get(comment.blockId) ?? []} config={annotations}
+    {comment && annotations ? <CommentSheet key={comment.target.id ?? comment.target.blockId ?? 'detached'}
+      target={comment.target} anchors={notesByBlock} config={annotations}
       original={original} context={reportContext} onClose={closeComments} /> : null}
   </View>;
 }

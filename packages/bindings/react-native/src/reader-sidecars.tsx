@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { ANNOTATION_LIMITS, type AnnotationRecord, type AnnotationResult, type LocatedPart, type SuggestionPlacement } from '@supersolutions/super-editor-core';
 import { ReaderAction } from './reader-blocks.js';
-import { readerTime, type ReaderFields } from './reader-model.js';
+import { findAnnotationThread, readerTime, type ReaderAnnotations, type ReaderFields } from './reader-model.js';
 import type { NativeAnnotationsConfig, NativeFieldsConfig, NativeReportRenderContext, NativeSuggestionsConfig } from './reader-types.js';
 
 const empty: never[] = [];
@@ -104,9 +104,9 @@ export function FieldValues({ entries, config, context }: {
 type Draft = { mode: 'add' | 'reply' | 'edit'; value: string };
 export type CommentTarget = { blockId: string | null; id?: string };
 
-export function CommentSheet({ target, notes, config, context, onClose, original }: {
+export function CommentSheet({ target, anchors, config, context, onClose, original }: {
   target: CommentTarget;
-  notes: readonly ReaderNote[];
+  anchors: ReaderAnnotations;
   config: NativeAnnotationsConfig;
   context: SidecarContext;
   onClose: () => void;
@@ -117,7 +117,8 @@ export function CommentSheet({ target, notes, config, context, onClose, original
   const [draft, setDraft] = useState<Draft | null>(target.id === undefined && target.blockId !== null && config.actor
     ? { mode: 'add', value: '' } : null);
   const [failed, setFailed] = useState(false);
-  const current = notes.find(note => note.record.id === selected);
+  const notes = anchors.get(target.blockId) ?? [];
+  const current = useMemo(() => findAnnotationThread(anchors, target.blockId, selected), [anchors, target.blockId, selected]);
   const { actor, box, authorName } = config;
   const sameActor = actor !== undefined && current !== undefined
     && actor.id === current.record.author.id && actor.kind === current.record.author.kind;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 SUPER SOLUTION LABS INC
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type TextInputEndEditingEvent } from 'react-native';
 import { FIELD_LIMITS, safeUrl, type Citation } from '@supersolutions/super-editor-core';
 import { draftText, formatDraft, replaceDraftText, selectionHasMark, type BlockDraft, type FieldDraft, type InlineChange, type TextSelection } from './edit-model.js';
@@ -35,20 +35,31 @@ const buttonRow = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const;
 function useNativeCommit(commit: (text: string) => void) {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const finishing = useRef(false);
+  const discardEndEditing = useRef(false);
+  const latestText = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => () => { finishing.current = false; }, []);
   return {
     input,
+    onFocus() { discardEndEditing.current = false; },
+    trackText(text: string) { latestText.current = text; },
+    cancel() {
+      if (finishing.current) discardEndEditing.current = true;
+      finishing.current = false;
+    },
     submit(text: string) {
       if (finishing.current) return;
       const current = input.current;
-      if (!current?.isFocused()) { commit(text); return; }
+      if (!current?.isFocused()) { commit(latestText.current ?? text); return; }
       // Let the native input finish composition before saving its final value.
       finishing.current = true;
       current.blur();
     },
     onEndEditing(event: TextInputEndEditingEvent) {
+      if (discardEndEditing.current) { discardEndEditing.current = false; return; }
+      latestText.current = event.nativeEvent.text;
       if (!finishing.current) return;
       finishing.current = false;
-      commit(event.nativeEvent.text);
+      commit(latestText.current);
     },
   };
 }
@@ -83,15 +94,16 @@ function LinkInput({ apply, labels, colors, close }: SheetControlProps & { apply
     if (!href) { setError(true); return; }
     apply({ kind: 'link', href });
   });
+  const dismiss = () => { editing.cancel(); close(); };
   return <>
-    <TextInput ref={editing.input} accessibilityLabel={labels.linkAddress} placeholder={labels.linkAddress} placeholderTextColor={colors.muted}
+    <TextInput ref={editing.input} onFocus={editing.onFocus} accessibilityLabel={labels.linkAddress} placeholder={labels.linkAddress} placeholderTextColor={colors.muted}
       autoFocus inputMode="url" autoCapitalize="none" autoCorrect={false} value={value}
-      onChangeText={next => { setValue(next); setError(false); }} onEndEditing={editing.onEndEditing} style={inputStyle(colors)} />
+      onChangeText={next => { editing.trackText(next); setValue(next); setError(false); }} onEndEditing={editing.onEndEditing} style={inputStyle(colors)} />
     <DraftError message={error ? labels.linkInvalid : ''} colors={colors} />
     <View style={buttonRow}>
       <EditorButton label={labels.save} colors={colors} onPress={() => editing.submit(value)} />
-      <EditorButton label={labels.removeLink} colors={colors} onPress={() => apply({ kind: 'link' })} />
-      <EditorButton label={labels.cancel} colors={colors} onPress={close} />
+      <EditorButton label={labels.removeLink} colors={colors} onPress={() => { editing.cancel(); apply({ kind: 'link' }); }} />
+      <EditorButton label={labels.cancel} colors={colors} onPress={dismiss} />
     </View>
   </>;
 }
@@ -118,7 +130,8 @@ export function BlockSheet({ initial, citations, save, colors, labels, close }: 
     setPanel(undefined);
   };
   const closePanel = () => setPanel(undefined);
-  return <EditSheet title={labels.editText} colors={colors} close={panel ? closePanel : close}>
+  const dismiss = () => { editing.cancel(); close(); };
+  return <EditSheet title={labels.editText} colors={colors} close={panel ? closePanel : dismiss}>
     {panel?.kind === 'link' ? <LinkInput apply={apply} labels={labels} colors={colors} close={closePanel} /> : null}
     {panel?.kind === 'citation' ? <>
       <Text accessibilityRole="header" style={{ color: colors.text, fontWeight: '600' }}>{labels.citation}</Text>
@@ -127,8 +140,9 @@ export function BlockSheet({ initial, citations, save, colors, labels, close }: 
       <View style={buttonRow}><EditorButton label={labels.cancel} colors={colors} onPress={closePanel} /></View>
     </> : null}
     {!panel ? <>
-      <TextInput ref={editing.input} accessibilityLabel={labels.editText} autoFocus multiline={multiline} submitBehavior={multiline ? 'newline' : 'blurAndSubmit'}
+      <TextInput ref={editing.input} onFocus={editing.onFocus} accessibilityLabel={labels.editText} autoFocus multiline={multiline} submitBehavior={multiline ? 'newline' : 'blurAndSubmit'}
         value={draftText(content)} onChangeText={text => {
+          editing.trackText(text);
           setContent(current => replaceDraftText(current, text));
           setError('');
         }}
@@ -141,8 +155,8 @@ export function BlockSheet({ initial, citations, save, colors, labels, close }: 
             disabled={!selectedText} selected={selectionHasMark(content, selection, 'bold')} />
           <EditorButton label={labels.italic} colors={colors} onPress={() => apply({ kind: 'italic' })}
             disabled={!selectedText} selected={selectionHasMark(content, selection, 'italic')} />
-          <EditorButton label={labels.link} colors={colors} disabled={!selectedText} onPress={() => setPanel({ kind: 'link', selection })} />
-          <EditorButton label={labels.citation} colors={colors} disabled={!citations.length} onPress={() => setPanel({ kind: 'citation', selection })} />
+          <EditorButton label={labels.link} colors={colors} disabled={!selectedText} onPress={() => { editing.cancel(); setPanel({ kind: 'link', selection }); }} />
+          <EditorButton label={labels.citation} colors={colors} disabled={!citations.length} onPress={() => { editing.cancel(); setPanel({ kind: 'citation', selection }); }} />
         </View>
         {content !== initial.content && content.runs.some(run => run.bold || run.italic || run.href || run.citationId) ? <View style={{ gap: 3 }}>
           <Text style={{ color: colors.muted }}>{labels.preview}</Text>
@@ -158,7 +172,7 @@ export function BlockSheet({ initial, citations, save, colors, labels, close }: 
       <DraftError message={error} colors={colors} />
       <View style={buttonRow}>
         <EditorButton label={labels.save} colors={colors} onPress={() => editing.submit(draftText(content))} />
-        <EditorButton label={labels.cancel} colors={colors} onPress={close} />
+      <EditorButton label={labels.cancel} colors={colors} onPress={dismiss} />
       </View>
     </> : null}
   </EditSheet>;
@@ -185,10 +199,11 @@ export function FieldSheet({ draft, save, colors, labels, close }: SheetControlP
     }
   }
   const editing = useNativeCommit(text => { void commit(text); });
-  return <EditSheet title={field.label} colors={colors} close={() => { if (!saving.current) close(); }}>
+  const dismiss = () => { if (!saving.current) { editing.cancel(); close(); } };
+  return <EditSheet title={field.label} colors={colors} close={dismiss}>
     {field.hint ? <Text style={{ color: colors.muted }}>{field.hint}</Text> : null}
-    <TextInput ref={editing.input} accessibilityLabel={field.label} autoFocus editable={!busy} value={value} maxLength={FIELD_LIMITS.value}
-      onChangeText={text => { setValue(text); setError(''); }} placeholder={field.blank} placeholderTextColor={colors.muted}
+    <TextInput ref={editing.input} onFocus={editing.onFocus} accessibilityLabel={field.label} autoFocus editable={!busy} value={value} maxLength={FIELD_LIMITS.value}
+      onChangeText={text => { editing.trackText(text); setValue(text); setError(''); }} placeholder={field.blank} placeholderTextColor={colors.muted}
       onEndEditing={editing.onEndEditing} style={inputStyle(colors)} />
     {field.group ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
       <Text style={{ flex: 1, color: colors.text }}>{labels.linkedFields}</Text>
@@ -197,8 +212,8 @@ export function FieldSheet({ draft, save, colors, labels, close }: SheetControlP
     <DraftError message={error} colors={colors} />
     <View style={buttonRow}>
       <EditorButton label={labels.save} colors={colors} onPress={() => editing.submit(value)} disabled={busy} />
-      <EditorButton label={labels.clear} colors={colors} onPress={() => setValue('')} disabled={busy || !value} />
-      <EditorButton label={labels.cancel} colors={colors} onPress={close} disabled={busy} />
+      <EditorButton label={labels.clear} colors={colors} onPress={() => { if (!saving.current) { editing.cancel(); editing.trackText(''); setValue(''); } }} disabled={busy || !value} />
+      <EditorButton label={labels.cancel} colors={colors} onPress={dismiss} disabled={busy} />
     </View>
   </EditSheet>;
 }

@@ -90,6 +90,33 @@ test('linked native fields fill together in one revision and refuse a stale draf
   assert.equal(editor.getSnapshot().revision, saved.value.revision);
 });
 
+test('native field edits preserve a write already queued for the same group', async () => {
+  const editor = createEditor(createDocument({ id: 'report', title: 'Report' }));
+  transaction(editor, actor).insert([b.paragraph('party', 'Party ___'), b.paragraph('signed', 'Signed by ___')]).commit();
+  const box = createFieldBox(createReportService(editor));
+  const result = await box.define([
+    { blockId: 'party', quote: '___', label: 'Party', group: 'party' },
+    { blockId: 'signed', quote: '___', label: 'Signature', group: 'party', linked: false },
+  ], actor);
+  assert(result.ok);
+  const [party, signature] = result.value.fields;
+  assert(party && signature);
+  const active = openFieldDraft(box, party), detached = openFieldDraft(box, signature);
+
+  const queued = box.fill([{ fieldId: party.id, value: 'Another editor' }], actor);
+  const fill = applyFieldDraft(box, active, 'Unsent draft', true, actor);
+  const relink = applyFieldDraft(box, detached, 'Unsent relink', true, actor);
+
+  const committed = await queued;
+  assert(committed.ok);
+  for (const stale of await Promise.all([fill, relink])) {
+    assert(!stale.ok);
+    assert.equal(stale.issues[0]?.code, 'conflict');
+  }
+  assert.equal(editor.getSnapshot().revision, committed.value.revision);
+  assert.deepEqual(box.list().map(field => [field.value, field.linked]), [['Another editor', true], ['', false]]);
+});
+
 test('native sidecars and suggestion previews work without a global structured clone', async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'structuredClone');
   Object.defineProperty(globalThis, 'structuredClone', { configurable: true, writable: true, value: undefined });
@@ -114,7 +141,15 @@ test('native sidecars and suggestion previews work without a global structured c
     assert(field);
     const filled = await fields.fill([{ fieldId: field.id, value: '山川工程' }], actor);
     assert(filled.ok);
-    assert.equal(fields.get(field.id)?.value, '山川工程');
+    const reopenedEditor = createEditor(editor.getSnapshot());
+    const reopenedFields = createFieldBox(createReportService(reopenedEditor), { initial: fields.snapshot() });
+    const reopenedField = reopenedFields.get(field.id);
+    assert(reopenedField);
+    assert.equal(reopenedField.value, '山川工程');
+    assert.equal(reopenedFields.locate(reopenedEditor.getSnapshot()).get(field.id)?.state, 'ok');
+    const cleared = await applyFieldDraft(reopenedFields, openFieldDraft(reopenedFields, reopenedField), '', false, actor);
+    assert(cleared.ok);
+    assert.deepEqual(reopenedEditor.getSnapshot().blocks[0]?.content, source.blocks[0]?.content);
 
     const malformedExtra = { optional: undefined, number: NaN, items: new Array<unknown>(2) };
     malformedExtra.items[1] = undefined;

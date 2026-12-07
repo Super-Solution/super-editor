@@ -51,6 +51,10 @@ function EditorSession({
   const colors = useMemo(() => resolveReaderTheme(scheme, viewer.theme), [scheme, viewer.theme]);
   const labels = useMemo(() => editorLabels(viewer.locale, interactionLabels), [viewer.locale, interactionLabels]);
   const [active, setActive] = useState<ActiveDraft>(), [feedback, setFeedback] = useState<EditorFeedback>();
+  const fieldActor = fields?.actor ?? actor;
+  if (active?.kind === 'field' && (active.box !== fields?.box || active.actor.id !== fieldActor.id || active.actor.kind !== fieldActor.kind)) {
+    setActive(undefined);
+  }
   const close = () => setActive(undefined);
   function announce(event: EditorFeedback) {
     setFeedback(event);
@@ -77,7 +81,7 @@ function EditorSession({
     try {
       const outcome = await applyFieldDraft(activeField.box, activeField.value, value, follow, activeField.actor);
       if (!outcome.ok) return failure(outcome.issues, true);
-      close();
+      setActive(current => current === activeField ? undefined : current);
       const skipped = outcome.value.skipped.length;
       announce({ kind: 'success', message: skipped ? labels.fieldSkipped(skipped) : labels.fieldSaved });
       return '';

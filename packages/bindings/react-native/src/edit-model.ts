@@ -153,22 +153,9 @@ export function openFieldDraft(box: FieldBox, field: FieldRecord): FieldDraft {
   return { field, members };
 }
 
-function sameField(a: FieldRecord, b: FieldRecord | undefined): boolean {
-  return !!b && a.id === b.id && a.updatedAt === b.updatedAt && a.blockId === b.blockId && a.quote === b.quote
-    && a.prefix === b.prefix && a.suffix === b.suffix && a.blank === b.blank && a.value === b.value && a.group === b.group && a.linked === b.linked;
-}
-
 export async function applyFieldDraft(box: FieldBox, draft: FieldDraft, value: string, follow: boolean, actor: Actor): Promise<FieldResult<FieldWrite>> {
   const { field } = draft;
-  const current = box.get(field.id);
-  const members = follow && field.group ? box.list({ group: field.group }) : [];
-  const expected = new Map(draft.members.map(member => [member.id, member]));
-  if (!sameField(field, current) || (follow && field.group && (
-    expected.size !== members.length || members.some(member => !sameField(member, expected.get(member.id)))
-  ))) {
-    const issue: EditorIssue = { code: 'conflict', blockId: field.blockId, message: 'The field changed while it was open. Close it and review the current value before editing again.' };
-    return { ok: false, issues: [issue] };
-  }
-  if (follow && field.group && !field.linked) return box.link([field.id], actor, { linked: true, group: field.group, value });
-  return box.fill([{ fieldId: field.id, value, alone: !follow }], actor);
+  const ifUnchanged = { field, ...(follow && field.group ? { groupMembers: draft.members } : {}) };
+  if (follow && field.group && !field.linked) return box.link([field.id], actor, { linked: true, group: field.group, value, ifUnchanged });
+  return box.fill([{ fieldId: field.id, value, alone: !follow }], actor, { ifUnchanged });
 }
