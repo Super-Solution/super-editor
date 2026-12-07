@@ -1,6 +1,6 @@
 # Controlled npm releases
 
-The reset release line started at stable **0.1.0** on the npm dist-tag **latest**, for the eight packages that existed then (the two format packages, `opc` and `docx`, were added in 0.7.0); **0.13.0** is the release prepared on this branch, on the same channel; the owner publishes it. `@supersolutions/super-editor-chat-plugin` also depends on the Apache-2.0 `@supersolutions/super-protocol` (published from the super-protocol repository): publish that first, then regenerate `package-lock.json` with `npm install --package-lock-only --ignore-scripts` before the release check. Later prereleases (`X.Y.Z-next.N`) use the `next` tag. This does not assert that any npm package has already been published.
+The reset release line started at stable **0.1.0** on the npm dist-tag **latest**, for the eight packages that existed then (the two format packages, `opc` and `docx`, were added in 0.7.0); **0.13.1** is the release prepared on this branch, on the same channel; the owner publishes it. `@supersolutions/super-editor-chat-plugin` also depends on the Apache-2.0 `@supersolutions/super-protocol` (published from the super-protocol repository): publish that first, then regenerate `package-lock.json` with `npm install --package-lock-only --ignore-scripts` before the release check. Later prereleases (`X.Y.Z-next.N`) use the `next` tag. This does not assert that any npm package has already been published.
 
 The GPL-3.0-or-later packages are `core`, `opc`, `docx`, `ui`,
 `react`, `react-native`, `element`, `chat-plugin` and `cli`.

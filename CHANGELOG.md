@@ -1,6 +1,12 @@
 # Changelog
 
-All notable changes to the ten `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
+All notable changes to the eleven `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
+
+## 0.13.1
+
+### Added
+
+- **`@supersolutions/super-editor-react-native`**: a native report reader and a guarded editor for iOS and Android. It depends only on `@supersolutions/super-editor-core`, with `react` and `react-native` as peers, and is GPL-3.0-or-later like the other UI bindings. No behaviour of the other ten packages changes; they move to 0.13.1 with it.
 
 ## 0.13.0
 

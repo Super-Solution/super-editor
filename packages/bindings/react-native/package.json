@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-editor-react-native",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Native React report reader and guarded editor for Super Editor.",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -10,16 +10,31 @@
   "types": "./dist/index.d.ts",
   "react-native": "./dist/index.js",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "react-native": "./dist/index.js", "import": "./dist/index.js", "default": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "react-native": "./dist/index.js",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
   },
-  "files": ["dist", "LICENSE", "README.md"],
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Super-Solution/super-editor.git",
     "directory": "packages/bindings/react-native"
   },
-  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/", "tag": "latest" },
-  "dependencies": { "@supersolutions/super-editor-core": "0.13.0" },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/",
+    "tag": "latest"
+  },
+  "dependencies": {
+    "@supersolutions/super-editor-core": "0.13.1"
+  },
   "peerDependencies": {
     "react": ">=19 <20",
     "react-native": ">=0.84 <1"
