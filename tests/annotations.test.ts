@@ -234,8 +234,10 @@ test('a person\'s pending annotations become one clip for the next prompt, and s
 });
 
 test('merge takes in records from elsewhere: adds, replaces newer ones, keeps this person\'s queue state, prunes on request', () => {
-  const f = fixture(), document = f.editor.getSnapshot(), now = (n: number) => new Date(Date.UTC(2026, 11, 4, 0, 0, n)).toISOString();
+  const f = fixture(), document = f.editor.getSnapshot();
   const mine = (f.box.add(document, { parts: [{ blockId: 'macro-summary', quote: QUOTE }], body: 'Mine', author: person }) as { value: AnnotationRecord }).value;
+  // Times are counted from when the record was made: a fixed calendar date goes stale once the clock passes it.
+  const base = Date.parse(mine.updatedAt), now = (n: number) => new Date(base + n * 1000).toISOString();
   f.box.markSent([mine.id], now(1));
   const events: number[] = [];
   f.box.subscribe(() => events.push(1));
