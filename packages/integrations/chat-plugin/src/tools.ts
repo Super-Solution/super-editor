@@ -3,12 +3,14 @@
 import {
   AGENT_ACTIONS,
   annotationActionsFor,
+  fieldActionsFor,
   historyInputSchema,
   runAgentActionAsync,
   transactionInputSchema,
   type Actor,
   type AgentAction,
   type AnnotationBox,
+  type FieldBox,
   type AsyncReportService,
   type ReportService,
 } from '@supersolutions/super-editor-core';
@@ -19,7 +21,7 @@ import { approvalWordingFor, type ToolApprovalWording } from './approvals.js';
 /** `approval` words the host's approval card for a tool that asks first; hosts that do not read it use their own. */
 export type AuthorizedPluginTool = PluginTool & { authority: PluginToolAuthority; approval?: (input: unknown) => ToolApprovalWording | undefined };
 
-export type EditorToolTarget = { service: ReportService | AsyncReportService; writable: boolean; annotations?: AnnotationBox };
+export type EditorToolTarget = { service: ReportService | AsyncReportService; writable: boolean; annotations?: AnnotationBox; fields?: FieldBox };
 export type EditorToolHost = {
   /** The document a tool addresses; without an id, the most recent one on screen. */
   resolve(documentId: string | undefined): Promise<EditorToolTarget | undefined>;
@@ -28,6 +30,8 @@ export type EditorToolHost = {
   actor: Actor;
   /** The annotation box of a document's service. Without it the annotation tools are not offered. */
   boxOf?(service: ReportService | AsyncReportService): AnnotationBox | undefined;
+  /** The field box (blanks to fill in, linked) of a document's service. Without it the field tools are not offered. */
+  fieldsOf?(service: ReportService | AsyncReportService): FieldBox | undefined;
 };
 
 type Schema = Record<string, unknown>;
@@ -74,6 +78,10 @@ export function createEditorTools(host: EditorToolHost): AuthorizedPluginTool[] 
   const annotationTools: AuthorizedPluginTool[] = host.boxOf
     ? annotationActionsFor(service => host.boxOf!(service)!).map((action) => tool(action.name, action.description, action.inputSchema as Schema, authorityOf(action), (service, input) => action.run(service as ReportService, input, { actor: host.actor }), true))
     : [];
+  // Filling a blank changes the document's text, so (unlike annotations) these need a document that can be edited; reads work anywhere.
+  const fieldTools: AuthorizedPluginTool[] = host.fieldsOf
+    ? fieldActionsFor(service => host.fieldsOf!(service)!).map((action) => tool(action.name, action.description, action.inputSchema as Schema, authorityOf(action), (service, input) => action.run(service as ReportService, input, { actor: host.actor })))
+    : [];
   return [
     {
       name: 'editor_list_documents',
@@ -84,6 +92,7 @@ export function createEditorTools(host: EditorToolHost): AuthorizedPluginTool[] 
     },
     tool('read_document', 'Read the entire versioned document: every block with its version, the citations and the revision. Large documents are expensive: prefer editor_get_outline, editor_find_blocks and editor_get_block. Read-only.', { type: 'object', properties: {}, additionalProperties: false }, { authority: 'read' }, (service) => service.read()),
     ...annotationTools,
+    ...fieldTools,
     ...AGENT_ACTIONS.map((action) => tool(action.name, action.description, action.inputSchema as Schema, authorityOf(action), (service, input) => runAgentActionAsync(service, action.name, input, { actor: host.actor }))),
     tool('apply_transaction', 'Apply an atomic Core transaction: every operation type, one revision, all or nothing. Use baseRevision and expectedVersion; a stale edit is refused and changes nothing. Prefer the narrower tools when they fit.', transactionInputSchema as Schema, { authority: 'act', confirm: true }, (service, input) => {
       const transaction = input.transaction;

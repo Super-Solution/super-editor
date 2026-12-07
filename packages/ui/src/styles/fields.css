@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright 2026 SUPER SOLUTION LABS INC */
+/*
+ * Blanks to fill in: the words of each blank painted (empty, filled, linked), a small box on the blank being filled, and a list of all
+ * blanks. Drawn over the page, never in it, so none of it prints. Colors: --se-field-empty, --se-field-filled, --se-field-active.
+ */
+::highlight(se-field-empty) { background-color: var(--se-field-empty, rgba(245, 158, 11, .28)); }
+::highlight(se-field-filled) { background-color: var(--se-field-filled, rgba(46, 160, 67, .18)); }
+::highlight(se-field-linked) { text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+::highlight(se-field-active) { background-color: var(--se-field-active, rgba(59, 130, 246, .3)); text-decoration: underline; text-decoration-thickness: 2px; }
+
+.se-field-portal { position: fixed; inset: 0; z-index: var(--se-z-annotations, 40); pointer-events: none; box-sizing: border-box; font: 13px/1.4 var(--se-font-sans); color: var(--se-text); }
+.se-field-portal *, .se-field-portal *::before, .se-field-portal *::after { box-sizing: border-box; }
+.se-field-box, .se-field-dock { pointer-events: auto; background: var(--se-surface); border: 1px solid var(--se-border-strong); border-radius: var(--se-radius, 8px); box-shadow: var(--se-shadow); }
+.se-field-box[hidden], .se-field-dock[hidden] { display: none; }
+.se-field-box { position: absolute; top: 0; left: 0; padding: 12px; }
+.se-field-form { display: grid; gap: 8px; }
+.se-field-title { font-weight: 600; }
+.se-field-hint, .se-field-note { color: var(--se-muted); font-size: 12px; }
+.se-field-note { color: var(--se-danger, #b3261e); }
+.se-field-label { font-size: 12px; color: var(--se-muted); }
+.se-field-input { width: 100%; padding: 6px 8px; font: inherit; color: var(--se-text); background: var(--se-bg, var(--se-surface)); border: 1px solid var(--se-border-strong); border-radius: 6px; }
+.se-field-input:focus-visible, .se-field-button:focus-visible, .se-field-summary:focus-visible, .se-field-open:focus-visible, .se-field-switch:focus-visible { outline: 2px solid var(--se-focus); outline-offset: 1px; }
+.se-field-row { display: flex; align-items: center; gap: 8px; }
+.se-field-buttons { display: flex; gap: 6px; justify-content: flex-end; }
+.se-field-button { padding: 5px 10px; font: inherit; color: var(--se-text); background: transparent; border: 1px solid var(--se-border-strong); border-radius: 6px; cursor: pointer; }
+.se-field-primary { color: var(--se-on-accent, #fff); background: var(--se-accent, #2563eb); border-color: var(--se-accent, #2563eb); }
+.se-field-button:disabled, .se-field-input:disabled { opacity: .5; cursor: default; }
+.se-field-dock { position: absolute; right: 12px; bottom: 12px; max-width: min(320px, calc(100vw - 24px)); overflow: hidden; }
+.se-field-dock--inline { position: static; max-width: none; pointer-events: auto; font: 13px/1.4 var(--se-font-sans); color: var(--se-text); }
+.se-field-dock--inline *, .se-field-dock--inline *::before, .se-field-dock--inline *::after { box-sizing: border-box; }
+.se-field-summary { display: block; width: 100%; padding: 8px 12px; font: 600 13px/1.2 var(--se-font-sans); color: var(--se-text); text-align: start; background: transparent; border: 0; cursor: pointer; }
+.se-field-list { margin: 0; padding: 0 0 4px; list-style: none; max-height: 40vh; overflow: auto; border-top: 1px solid var(--se-border); }
+.se-field-open { display: block; width: 100%; padding: 6px 12px; font: inherit; text-align: start; color: var(--se-text); background: transparent; border: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-field-open:hover, .se-field-open[aria-current] { background: var(--se-field-active, rgba(59, 130, 246, .2)); }
+.se-field-open[data-state='empty'] { color: var(--se-muted); }
+.se-field-open[data-state='lost'] { color: var(--se-danger, #b3261e); }
+@media print { .se-field-portal { display: none !important; } }
