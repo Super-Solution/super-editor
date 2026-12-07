@@ -12,6 +12,7 @@ import { LabelsContext, useResolvedLabels } from './context.js';
 import { DocumentSkeleton } from '../panels/Skeleton.js';
 import { Annotations } from '../annotations/Annotations.js';
 import { Suggestions } from '../suggestions/Suggestions.js';
+import { Fields } from '../fields/Fields.js';
 import type { ReactRenderContext, ReportViewProps } from './types.js';
 
 /** Catches a render error in one block so the rest of the document stays usable. */
@@ -194,6 +195,7 @@ export function ReportView(props: ReportViewProps): ReactNode {
       <div className="se-sr" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
       {props.annotations ? <Annotations document={report} {...props.annotations} /> : null}
       {props.suggestions && preview ? <Suggestions placements={preview.placements} {...props.suggestions} /> : null}
+      {props.fields ? <Fields document={report} {...props.fields} /> : null}
     </article>
   </LabelsContext.Provider>;
 }

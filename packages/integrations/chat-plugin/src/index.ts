@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 SUPER SOLUTION LABS INC
-import { LIMITS, createAnnotationBox, createEditor, createReportService, dropClip, isPromiseLike, markClipSent, pendingAnnotationClip, validateDocument, type Actor, type AnnotationBox, type AnnotationClipLike, type AnnotationRecord, type AsyncReportService, type ReportService, type ResearchDocument } from '@supersolutions/super-editor-core';
-import { attachAnnotations, mountEditor, releaseCards, renderDocument, type AnnotationLabels, type AnnotationsHandle, type PartialLabels } from '@supersolutions/super-editor-ui';
+import { LIMITS, createAnnotationBox, createEditor, createFieldBox, createReportService, dropClip, isPromiseLike, markClipSent, pendingAnnotationClip, validateDocument, type Actor, type AnnotationBox, type AnnotationClipLike, type AnnotationRecord, type AsyncReportService, type FieldBox, type FieldRecord, type ReportService, type ResearchDocument } from '@supersolutions/super-editor-core';
+import { attachAnnotations, attachFields, mountEditor, releaseCards, renderDocument, type AnnotationLabels, type AnnotationsHandle, type FieldLabels, type FieldsHandle, type PartialLabels } from '@supersolutions/super-editor-ui';
 import {
   EDITOR_CARD_KIND,
   editorCardKind,
@@ -63,6 +63,22 @@ export type EditorChatPluginOptions = {
     onChange?: (documentId: string, records: AnnotationRecord[]) => void;
     /** Strings of the annotation layer, for translation. */
     labels?: Partial<AnnotationLabels>;
+  };
+  /**
+   * Blanks to fill in ("定作人：___", "[Client name]"): a person clicks one to fill it in, linked blanks fill together, and the agent
+   * finds, names, links, fills and unlinks them with the `editor_*_fields` and `editor_find_blanks` tools. The blanks are not part of the
+   * document (a box beside it), but filling writes the value into the text, so every export carries it. `false` turns it off (no layer,
+   * no tools). See docs/FIELDS.md.
+   */
+  fields?: false | {
+    /** One box per document. Default: an in-memory box, which a reload forgets; use `initial` and `onChange` to keep them. */
+    box?: (documentId: string, service: ReportService | AsyncReportService) => FieldBox;
+    /** Records a document's box starts with (what `onChange` saved). Ignored when `box` is given. */
+    initial?: (documentId: string) => readonly FieldRecord[] | undefined;
+    /** Called after every change to a document's fields, with all of them, for the host to save. */
+    onChange?: (documentId: string, records: FieldRecord[]) => void;
+    /** Strings of the field layer, for translation. */
+    labels?: Partial<FieldLabels>;
   };
   /** Waits this long after the last edit before calling `onChange` (trailing; a pending call is flushed when the card is removed). Default 0: every revision. */
   debounceMs?: number;
@@ -151,11 +167,28 @@ export type EditorAnnotations = {
   remove(clipId: string): void;
   sent(clips: readonly AnnotationClipLike[]): void;
 };
-export type EditorChatPlugin = ChatPlugin & { annotations: EditorAnnotations };
+/** The field boxes the plugin keeps, for a host that saves them or shows a progress count of its own. */
+export type EditorFields = { box(documentId: string): FieldBox | undefined };
+export type EditorChatPlugin = ChatPlugin & { annotations: EditorAnnotations; fields: EditorFields };
 
 export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): EditorChatPlugin {
   const annotationConfig = options.annotations === false ? null : options.annotations ?? {};
   const boxes = new Map<string, { owner: object; box: AnnotationBox; stop(): void }>(), byService = new WeakMap<object, AnnotationBox>(), watchers = new Set<() => void>();
+  const fieldConfig = options.fields === false ? null : options.fields ?? {};
+  const fieldBoxes = new Map<string, { owner: object; box: FieldBox; stop(): void }>(), fieldsByService = new WeakMap<object, FieldBox>();
+  const fieldBoxFor = (documentId: string, owner: object, service: ReportService | AsyncReportService): FieldBox | undefined => {
+    if (!fieldConfig) return undefined;
+    const hit = fieldBoxes.get(documentId);
+    if (hit && hit.owner === owner) { fieldsByService.set(service, hit.box); return hit.box; }
+    hit?.stop();
+    const box = fieldConfig.box?.(documentId, service) ?? createFieldBox(service, { initial: fieldConfig.initial?.(documentId) ?? [] });
+    const stop = box.subscribe(() => { fieldConfig.onChange?.(documentId, box.snapshot()); });
+    fieldBoxes.delete(documentId);
+    fieldBoxes.set(documentId, { owner, box, stop });
+    if (fieldBoxes.size > MAX_KEPT_EDITORS) { const [oldest, entry] = fieldBoxes.entries().next().value as [string, { stop(): void }]; entry.stop(); fieldBoxes.delete(oldest); }
+    fieldsByService.set(service, box);
+    return box;
+  };
   const lastSeen = new Map<string, { id: string; title: string; revision: number }>();
   const changed = (): void => { for (const watcher of [...watchers]) { try { watcher(); } catch { /* a watcher cannot break a change */ } } };
   /** The box of a document: kept while the same editor or service shows it, made again when the document is replaced. */
@@ -207,6 +240,7 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): E
     let themeKey = '';
     let inner: { destroy(): void } | null = null;
     let layer: AnnotationsHandle | null = null;
+    let fieldLayer: FieldsHandle | null = null;
     let controller: AbortController | null = null;
     let shown = '';
     let echoKey = '';
@@ -229,6 +263,8 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): E
       controller = null;
       layer?.destroy();
       layer = null;
+      fieldLayer?.destroy();
+      fieldLayer = null;
       inner?.destroy();
       inner = null;
       releaseCards(container);
@@ -242,8 +278,8 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): E
       const theme = readHostTheme(context.hostTheme) ? undefined : context.theme;
       const doc = container.ownerDocument;
       const expose = (service: ReportService, owner: object): void => {
-        const box = boxFor(checked.value.id, owner, service);
-        const target = { service, writable: editable, ...(box ? { annotations: box } : {}) };
+        const box = boxFor(checked.value.id, owner, service), fields = fieldBoxFor(checked.value.id, owner, service);
+        const target = { service, writable: editable, ...(box ? { annotations: box } : {}), ...(fields ? { fields } : {}) };
         // Re-inserted so the newest card is the default target.
         onScreen.delete(checked.value.id);
         onScreen.set(checked.value.id, target);
@@ -258,6 +294,14 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): E
           ...(options.annotations && options.annotations.labels ? { labels: options.annotations.labels } : {}), ...(context.locale ? { locale: context.locale } : {}),
         });
       };
+      const attachFieldLayer = (editor: ReturnType<typeof createEditor>, context: CardMountContext): FieldsHandle | null => {
+        const box = fieldBoxes.get(checked.value.id)?.box;
+        if (!box) return null;
+        return attachFields(container, {
+          box, getDocument: () => editor.getSnapshot(), actor: { id: options.actor?.id ?? 'chat-user', kind: 'human' }, readOnly: !editable, dock: false,
+          ...(options.fields && options.fields.labels ? { labels: options.fields.labels } : {}),
+        });
+      };
       if (editable) {
         const editor = editorFor(checked.value);
         expose(createReportService(editor), editor);
@@ -269,11 +313,13 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): E
         const mounted = mountEditor(container, editor, { document: doc, ...(theme ? { theme } : {}), ...(context.locale ? { locale: context.locale } : {}), ...(options.labels ? { labels: options.labels } : {}), ...(options.cardMounts ? { cardMounts: options.cardMounts } : {}), actor: { id: options.actor?.id ?? 'chat-user', kind: 'human' } });
         inner = { destroy: () => { unsubscribe(); mounted.destroy(); } };
         layer = attachLayer(editor, context);
+        fieldLayer = attachFieldLayer(editor, context);
       } else {
         const viewer = editorFor(checked.value);
         expose(createReportService(viewer), viewer);
         container.replaceChildren(renderDocument(checked.value, { document: doc, ...(theme ? { theme } : {}), ...(context.locale ? { locale: context.locale } : {}), ...(options.labels ? { labels: options.labels } : {}), ...(options.cardMounts ? { cardMounts: options.cardMounts } : {}) }));
         layer = attachLayer(viewer, context);
+        fieldLayer = attachFieldLayer(viewer, context);
       }
     };
 
@@ -359,10 +405,11 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): E
       if (shown) return shown;
       const service = await options.resolveDocument?.(documentId);
       if (!service) return undefined;
-      const box = boxFor(documentId, service, service);
-      return { service, writable: true, ...(box ? { annotations: box } : {}) };
+      const box = boxFor(documentId, service, service), fields = fieldBoxFor(documentId, service, service);
+      return { service, writable: true, ...(box ? { annotations: box } : {}), ...(fields ? { fields } : {}) };
     },
     ...(annotationConfig ? { boxOf: (service: ReportService | AsyncReportService) => byService.get(service) } : {}),
+    ...(fieldConfig ? { fieldsOf: (service: ReportService | AsyncReportService) => fieldsByService.get(service) } : {}),
     list: async () => Promise.all([...onScreen.entries()].map(async ([documentId, target]) => {
       const document = await target.service.read();
       return { documentId, title: document.title, revision: document.revision, writable: target.writable };
@@ -371,6 +418,7 @@ export function createEditorChatPlugin(options: EditorChatPluginOptions = {}): E
 
   return {
     annotations,
+    fields: { box: (documentId) => fieldBoxes.get(documentId)?.box },
     manifest: {
       manifestVersion: 0,
       name: '@supersolutions/super-editor-chat-plugin',

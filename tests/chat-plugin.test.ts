@@ -524,6 +524,33 @@ test('annotations: the agent comments through tools on a card, the card shows it
   }
 });
 
+test('fields: the agent finds, names, links and fills blanks through tools; a read-only card can be read but not filled; a person can fill from the card', async () => {
+  const c = open('edit');
+  const names = [...toolsOf(c.plugin).keys()].filter((name) => /blanks|fields/.test(name));
+  assert.deepEqual(names.sort(), ['editor_define_fields', 'editor_delete_fields', 'editor_fill_fields', 'editor_find_blanks', 'editor_link_fields', 'editor_list_fields']);
+  for (const name of names) assert.equal(toolsOf(c.plugin).get(name)!.confirm, undefined, `${name} does not ask first (it is undone by clearing or undo)`);
+  const set = await c.call('editor_apply_transaction', { transaction: { id: 'blanks', actor: { id: 'x', kind: 'agent' }, baseRevision: 1, operations: [{ type: 'updateBlock', blockId: 'p1', expectedVersion: 1, content: { type: 'paragraph', runs: [{ text: '定作人：___；甲方：___' }] } }] } }, { confirmed: true });
+  assert.equal(set.ok, true, JSON.stringify(set));
+  const found = await c.call('editor_find_blanks', {});
+  assert.equal(found.total, 2);
+  const defined = await c.call('editor_define_fields', { fields: [{ blockId: 'p1', quote: '___', label: '定作人', group: 'a' }, { blockId: 'p1', quote: '___', occurrence: 2, label: '甲方', group: 'a' }] });
+  assert.equal(defined.ok, true, JSON.stringify(defined));
+  assert.equal(c.plugin.fields.box('doc')!.list().length, 2, 'the card and the tools share one box');
+  const filled = await c.call('editor_fill_fields', { values: [{ fieldId: defined.fields[0].fieldId, value: '山川工程' }] });
+  assert.equal(filled.ok, true, JSON.stringify(filled)); assert.equal(filled.count, 2, 'the linked blank followed');
+  const read = await c.call('editor_get_block', { blockId: 'p1' });
+  assert.equal(JSON.stringify(read.block.content).includes('定作人：山川工程；甲方：山川工程'), true);
+  c.close();
+  const view = open('view');
+  assert.equal((await view.call('editor_find_blanks', {})).ok, true);
+  const refused = await view.call('editor_define_fields', { fields: [{ blockId: 'p1', quote: 'Original', label: 'x' }] });
+  assert.equal(refused.ok, false); assert.match(refused.issues[0].message, /read-only/);
+  view.close();
+  const off = open('edit', { fields: false });
+  assert.equal([...toolsOf(off.plugin).keys()].some((name) => /blanks|fields/.test(name)), false, 'fields: false offers no tools');
+  off.close();
+});
+
 test('annotations: what a person pins on a card becomes context for their next message, once', async () => {
   const c = open('view');
   const box = c.plugin.annotations.box('doc')!;

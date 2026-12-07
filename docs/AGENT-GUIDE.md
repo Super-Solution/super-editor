@@ -206,6 +206,18 @@ When the host offers annotation tools (`add_annotation`, `list_annotations`, `re
 
 See [ANNOTATIONS.md](ANNOTATIONS.md).
 
+## Blanks to fill in
+
+When the host offers field tools (`find_blanks`, `list_fields`, `define_fields`, `fill_fields`, `link_fields`, `delete_fields`; in a chat they are `editor_*`), a document with blanks (`___`, `[Client name]`, `【待填：金額】`) can be filled without you rewriting its text.
+
+- `find_blanks` first; then `define_fields` with `{ blockId, quote, label, group? }`. Blanks that stand for the same thing (the same party, company or amount) share one `group`; the same words twice in one block need `occurrence`.
+- `fill_fields` with the value the **user gave**. A linked field fills its whole group in one revision. Never invent a party, an amount or a date: leave the blank and ask.
+- A blank that must differ from its group: `fill_fields` with `alone: true`, or `link_fields` with `linked: false`.
+- A field whose words were edited cannot be filled (`state` says `edited`); read the block and define it again.
+- Fields are not in the document, but a fill is: it is one revision, under your actor, and undoable.
+
+See [FIELDS.md](FIELDS.md).
+
 ## Limits
 
 | Limit | Value |

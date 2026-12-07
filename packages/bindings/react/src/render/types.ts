@@ -5,6 +5,7 @@ import type { Actor, Block, BlockContent, ChartSpec, ResearchDocument } from '@s
 import type { Labels, SharedRenderOptions } from '@supersolutions/super-editor-ui';
 import type { AnnotationsConfig } from '../annotations/Annotations.js';
 import type { SuggestionsConfig } from '../suggestions/Suggestions.js';
+import type { FieldsConfig } from '../fields/Fields.js';
 
 export type ReactRenderContext = {
   report: ResearchDocument; options: ReportViewProps; labels: Labels;
@@ -51,4 +52,10 @@ export type ReportViewProps = SharedRenderOptions & {
    * saves it, and accepting is the host's (`onAccept`). Read-only views only: `ReportEditor` does not take it.
    */
   suggestions?: SuggestionsConfig | undefined;
+  /**
+   * Blanks to fill in ("定作人：___", "[Client name]"): a click on a blank opens a box to fill it, linked blanks fill together, and a list of
+   * all blanks reaches each one by keyboard (see `FieldBox` and `attachFields`). Filling changes the document through the box's service;
+   * pass the document it produces back as `document`. See docs/FIELDS.md.
+   */
+  fields?: FieldsConfig | undefined;
 };

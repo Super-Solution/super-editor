@@ -2,6 +2,12 @@
 
 All notable changes to the ten `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## Unreleased
+
+### Added
+
+- **Fields: blanks to fill in, linked** (`-core`, `-ui`, `-react`, `-chat-plugin`). A person can fill a contract's blanks (`定作人：___`, `[Client name]`, `【待填：金額】`) in the document, and blanks that stand for the same party, company or amount are **linked**: fill one, the others follow in the same revision. A person or an agent can unlink one so it differs, and link it back. Fields live in a sidecar `FieldBox`, not in the document, so `schemaVersion: 1` and every exporter are unchanged; filling writes the value into the text (one undoable revision), so every export carries it and an unfilled blank is exported as the blank. Core adds `createFieldBox`, `scanBlanks`, `locateFields` and six transport actions (`find_blanks`, `list_fields`, `define_fields`, `fill_fields`, `link_fields`, `delete_fields`) with descriptions that tell a model when to use them. The UI adds `attachFields` (click a blank to fill it, a switch for linked blanks, a keyboard list), React adds the `fields` prop on `ReportView`, `<Fields>` and `useFields`, and the chat plugin adds the `editor_*` field tools, a `fields` option and `plugin.fields`. See [docs/FIELDS.md](docs/FIELDS.md).
+
 ## 0.12.0
 
 ### Added
