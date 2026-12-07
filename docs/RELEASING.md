@@ -2,7 +2,10 @@
 
 The reset release line started at stable **0.1.0** on the npm dist-tag **latest**, for the eight packages that existed then (the two format packages, `opc` and `docx`, were added in 0.7.0); **0.13.0** is the release prepared on this branch, on the same channel; the owner publishes it. `@supersolutions/super-editor-chat-plugin` also depends on the Apache-2.0 `@supersolutions/super-protocol` (published from the super-protocol repository): publish that first, then regenerate `package-lock.json` with `npm install --package-lock-only --ignore-scripts` before the release check. Later prereleases (`X.Y.Z-next.N`) use the `next` tag. This does not assert that any npm package has already been published.
 
-Licenses: `core`, `opc`, `docx`, `ui`, `react`, `element`, `chat-plugin` and `cli` are GPL-3.0-or-later; `api` and `mcp` are AGPL-3.0-or-later. The texts live in `LICENSES/`; `scripts/release-contract.mjs` maps packages to licenses and `scripts/package-build.mjs` copies the matching text into each package. `release:check` fails if a tarball carries the wrong text.
+The GPL-3.0-or-later packages are `core`, `opc`, `docx`, `ui`,
+`react`, `react-native`, `element`, `chat-plugin` and `cli`.
+`api` and `mcp` use AGPL-3.0-or-later. The build copies the canonical
+texts from `LICENSES/`, and the release check verifies each tarball.
 
 | Package | Direct runtime dependencies | Purpose |
 | --- | --- | --- |
@@ -11,6 +14,7 @@ Licenses: `core`, `opc`, `docx`, `ui`, `react`, `element`, `chat-plugin` and `cl
 | @supersolutions/super-editor-docx | core, opc | Word (.docx) exporter |
 | @supersolutions/super-editor-ui | core | DOM renderers and CSS |
 | @supersolutions/super-editor-react | core, ui; React peer | React components and subscription hook |
+| @supersolutions/super-editor-react-native | core; React and React Native peers | native report reader and guarded editor |
 | @supersolutions/super-editor-element | core, ui | `<super-editor>` web component (view or edit, any framework) |
 | @supersolutions/super-editor-chat-plugin | core, ui, @supersolutions/super-protocol | super-chat plugin: research documents as chat cards |
 | @supersolutions/super-editor-api | core | HTTP adapter, OpenAPI document, typed client |
@@ -21,7 +25,8 @@ Core has no DOM, React, network or filesystem imports. `opc` has no dependencies
 
 ## Prerequisites still owned by the organization
 
-Configure Trusted Publishing separately for each of the ten packages in the table above (the two new names, `-opc` and `-docx`, need their own trust configuration, or a first manual publish, before a release can include them):
+Configure Trusted Publishing for each package in the table above. The
+React Native package has its own trusted publisher configuration.
 GitHub organization Super-Solution, repository super-editor, workflow filename
 publish.yml, environment empty, and allow direct npm publish. An npm maintainer
 must complete account 2FA for this one-time setup. Setting trust does not change or
@@ -46,7 +51,11 @@ npm run release:check
 
 `release:check` performs `npm pack --dry-run --json --ignore-scripts` and actual pack for every package, compares file lists, then reads the tarballs without extracting them. It enforces a strict package file allowlist, checks all public export/type/bin targets, preserves the root owner LICENSE exactly, and rejects common credential patterns and user home paths. Pattern scanning is a guard, not proof that arbitrary sensitive data cannot exist; review the allowlisted code and README files as well.
 
-The check installs all ten tarballs into a separate consumer project, checks ESM imports, Core conflicts, HTTP, MCP, React SSR, emitted declarations, CLI binary and the CSS asset. This consumer resolves tarball dependencies rather than workspace source aliases. The verification phase needs no token. Artifacts and a checksum/integrity manifest are written under ignored `artifacts/release/`. CI additionally requires a clean tracked source tree.
+The check installs eleven tarballs into a separate consumer project and
+checks ESM imports, Core conflicts, HTTP, MCP, React SSR, emitted Web
+declarations, the CLI binary and the CSS asset. The native example verifies the
+native entry with Metro. Verification needs no token. Artifacts and a checksum
+manifest are written under `artifacts/release/`. CI requires a clean tree.
 
 ## Bumping the version
 

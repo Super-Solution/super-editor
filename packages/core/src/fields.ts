@@ -4,6 +4,7 @@ import { FIELD_KINDS, FIELD_LIMITS, type FieldBox, type FieldBoxOptions, type Fi
 import { clip, cloneUnits, collapse, guessFieldKind, hitsOf, locateFields, overlaps, placeFields, rawSpan, spliceUnit, unitsOf, viewOf, withUnits, type Hit } from './fields-text.js';
 import { withHints } from './issues.js';
 import { getBlock } from './query.js';
+import { copySidecar } from './sidecar-copy.js';
 import type { ReportService } from './service.js';
 import type { AsyncReportService } from './store.js';
 import type { Actor, EditorIssue, Operation, ResearchDocument } from './types.js';
@@ -27,7 +28,7 @@ const randomId = (prefix: string): string => {
 };
 
 type Draft = Map<string, FieldRecord>;
-const cloneDraft = (records: ReadonlyMap<string, FieldRecord>): Draft => new Map([...records].map(([id, record]) => [id, structuredClone(record)]));
+const cloneDraft = (records: ReadonlyMap<string, FieldRecord>): Draft => new Map([...records].map(([id, record]) => [id, copySidecar(record)]));
 const followers = (draft: Draft, group: string | undefined): FieldRecord[] => (group === undefined ? [] : [...draft.values()].filter(record => record.group === group && record.linked));
 const around = (norm: string, start: number, end: number): { prefix?: string; suffix?: string } => {
   const prefix = norm.slice(Math.max(0, start - FIELD_LIMITS.context), start), suffix = norm.slice(end, end + FIELD_LIMITS.context);
@@ -42,13 +43,13 @@ export function createFieldBox(service: ReportService | AsyncReportService, opti
   const now = options.now ?? (() => new Date().toISOString()), newId = options.newId ?? (() => randomId('fld'));
   let records = new Map<string, FieldRecord>();
   const listeners = new Set<() => void>();
-  for (const entry of options.initial ?? []) if (wellFormed(entry)) records.set(entry.id, structuredClone(entry));
+  for (const entry of options.initial ?? []) if (wellFormed(entry)) records.set(entry.id, copySidecar(entry));
   const changed = (): void => { for (const listener of [...listeners]) { try { listener(); } catch { /* a listener cannot break a change */ } } };
   // One write at a time: each reads the document, plans, applies and then updates the records, which must not interleave.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(task: () => Promise<T>): Promise<T> => { const run = queue.then(task, task); queue = run.catch(() => undefined); return run; };
   const missing = (id: string) => bad(`No field "${id}".`, 'list_fields shows the ones that exist. A restarted server forgets fields it did not save.', 'input.fieldId', 'not-found');
-  const copy = <T>(value: T): T => structuredClone(value);
+  const copy = copySidecar;
   const read = async (): Promise<ResearchDocument> => service.read();
   const clean = (value: unknown, max: number, path: string, what: string, allowEmpty = false): { ok: true; value: string } | { ok: false; issues: EditorIssue[] } => {
     if (typeof value !== 'string') return bad(`${what} must be text.`, 'Send a string.', path);
@@ -282,8 +283,8 @@ export function createFieldBox(service: ReportService | AsyncReportService, opti
         if (!wellFormed(entry)) continue;
         seen.add(entry.id);
         const local = records.get(entry.id);
-        if (!local) { if (records.size >= maxRecords) continue; records.set(entry.id, structuredClone(entry)); result.added++; }
-        else if (Date.parse(entry.updatedAt) > Date.parse(local.updatedAt)) { records.set(entry.id, structuredClone(entry)); result.updated++; }
+        if (!local) { if (records.size >= maxRecords) continue; records.set(entry.id, copySidecar(entry)); result.added++; }
+        else if (Date.parse(entry.updatedAt) > Date.parse(local.updatedAt)) { records.set(entry.id, copySidecar(entry)); result.updated++; }
       }
       if (mergeOptions?.prune) for (const id of [...records.keys()]) if (!seen.has(id)) { records.delete(id); result.removed++; }
       if (result.added || result.updated || result.removed) changed();

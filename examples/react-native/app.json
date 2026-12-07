@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Super Editor native example",
+    "slug": "super-editor-native-example",
+    "android": {
+      "package": "io.supersolution.editornativeexample"
+    },
+    "ios": {
+      "bundleIdentifier": "io.supersolution.editornativeexample"
+    }
+  }
+}

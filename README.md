@@ -11,7 +11,7 @@ Folders group packages by role, so another UI framework or language is one more 
 ```
 packages/core, ui, cli      headless model, DOM renderer, command line
 packages/formats/           export and import formats: opc (zip/OOXML package), docx (Word export and import)
-packages/bindings/          one folder per UI framework: react, element (web component)
+packages/bindings/          one folder per UI framework: react, react-native, element (web component)
 packages/integrations/      chat-plugin (super-chat)
 backends/typescript/        api, mcp (AGPL servers)
 backends/go, backends/python  the full core, read side and HTTP server in Go and Python, tested against conformance/
@@ -59,13 +59,14 @@ Open the localhost URL printed by Vite. The React demo is a small workspace buil
 | `@supersolutions/super-editor-docx` | Word (`.docx`) exporter and importer that report everything they cannot carry; works in the browser and Node |
 | `@supersolutions/super-editor-ui` | DOM rendering and controls, block/chart renderer registry, CSS tokens, safe embed policy |
 | `@supersolutions/super-editor-react` | React subscription hook and composable report view/editor |
+| `@supersolutions/super-editor-react-native` | Native report reader and guarded report editor for iOS and Android |
 | `@supersolutions/super-editor-element` | `<super-editor>` web component: view or edit a document in any framework |
 | `@supersolutions/super-editor-chat-plugin` | super-chat plugin (Apache `super-protocol` contract) that shows documents as chat cards |
 | `@supersolutions/super-editor-api` | HTTP Request/Response adapter over Core's shared report service |
 | `@supersolutions/super-editor-mcp` | MCP JSON-RPC tool dispatcher over the same Core service |
 | `@supersolutions/super-editor-cli` | Local JSON files, lock and atomic replacement through Core |
 
-Core imports no DOM, React, HTTP, or filesystem APIs. UI and React submit the same validated transactions as API, MCP and CLI. Build emits ESM and declarations into each package's `dist/`; public exports use built files, with TypeScript source paths only in the workspace compiler. `npm run release:check` packs and inspects all ten artifacts and tests them in a separate consumer installation. No credentials are needed for this verification.
+Core imports no DOM, React, HTTP, or filesystem APIs. UI, React and React Native submit the same validated transactions as API, MCP and CLI. Build emits ESM and declarations into each package's `dist/`; public exports use built files, with TypeScript source paths only in the workspace compiler. `npm run release:check` packs and inspects all eleven artifacts and tests them in a separate consumer installation. No credentials are needed for this verification.
 
 See [formats (export, import, loss reports, Word)](docs/FORMATS.md), [API contract](docs/API-CONTRACT.md), [architecture](docs/ARCHITECTURE.md), [persistence (database-backed documents)](docs/PERSISTENCE.md), [annotations (comments pinned on a document)](docs/ANNOTATIONS.md), [suggested changes (tracked changes with accept and reject)](docs/SUGGESTIONS.md), [fields (blanks to fill in, linked)](docs/FIELDS.md), [integration (Next.js, theming, i18n, pasting, proposal review, web component)](docs/INTEGRATION.md), [accessibility (what is checked and what is not)](docs/ACCESSIBILITY.md), [security and host responsibilities](docs/SECURITY.md), and [provider verification](docs/PROVIDER-VERIFICATION.md), and [open decisions](docs/OPEN-DECISIONS.md) (what the owner has yet to decide). A working report fixture is in [examples/report.ts](examples/report.ts); [examples/headless.ts](examples/headless.ts) demonstrates a rejected stale agent edit.
 

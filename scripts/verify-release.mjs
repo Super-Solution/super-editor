@@ -25,6 +25,12 @@ if (process.argv.includes('--require-clean') && dirty) throw new Error('Release 
 const npmCli = process.env.npm_execpath;
 if (!npmCli) throw new Error('Invoke using npm run release:check.');
 const npm = (args, cwd = root) => execFileSync(process.execPath, [npmCli, ...args], { cwd, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+const packInfo = (args) => {
+  const result = JSON.parse(npm(['pack', ...args]));
+  const pack = Array.isArray(result) ? result[0] : result;
+  if (!pack?.files) throw new Error('npm produced no package plan.');
+  return pack;
+};
 const rules = [
   ['private key', /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/],
   ['npm token', /\bnpm_[A-Za-z0-9]{30,}\b/],
@@ -59,8 +65,8 @@ function exportTargets(value) {
 const results = [];
 for (const item of packages) {
   const args = [item.directory, '--ignore-scripts', '--json', '--pack-destination', output];
-  const [dry] = JSON.parse(npm(['pack', '--dry-run', ...args]));
-  const [packed] = JSON.parse(npm(['pack', ...args]));
+  const dry = packInfo(['--dry-run', ...args]);
+  const packed = packInfo(args);
   assert.deepEqual(dry.files.map(f => f.path).sort(), packed.files.map(f => f.path).sort(), 'Dry-run and actual files differ.');
   const tarball = resolve(output, packed.filename);
   const bytes = readFileSync(tarball);
@@ -85,7 +91,12 @@ const consumer = resolve(output, 'consumer');
 mkdirSync(consumer, { recursive: true });
 writeFileSync(resolve(output, 'empty.npmrc'), '');
 const dependencies = Object.fromEntries(results.map(item => [item.name, `file:../${item.filename}`]));
-Object.assign(dependencies, { '@supersolutions/super-protocol': '0.4.2', react: '19.2.0', 'react-dom': '19.2.0', '@types/react': '19.2.2', '@types/react-dom': '19.2.2' });
+const nativeDev = packages.find(item => item.name === 'react-native').pkg.devDependencies;
+Object.assign(dependencies, {
+  '@supersolutions/super-protocol': '0.4.2',
+  react: nativeDev.react, 'react-dom': nativeDev.react, 'react-native': nativeDev['react-native'],
+  '@types/react': '19.2.2', '@types/react-dom': '19.2.2',
+});
 writeFileSync(resolve(consumer, 'package.json'), `${JSON.stringify({ private: true, type: 'module', dependencies }, null, 2)}\n`);
 execFileSync(process.execPath, [npmCli, 'install', '--prefix', consumer, '--workspaces=false', '--ignore-scripts', '--package-lock=false', '--no-audit', '--no-fund', '--registry', 'https://registry.npmjs.org/'], {
   cwd: consumer, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
@@ -122,7 +133,7 @@ const word=await docxExporter.export(service.read()); assert.equal(word.ok,true)
 const openapi=await (await createHttpHandler(service)(new Request('https://example.invalid/openapi.json'))).json(); assert.equal(openapi.openapi,'3.1.0');
 assert.match(renderToString(React.createElement(ReportView,{document:service.read()})),/Human retained/);
 for(const fn of [renderDocument,mountEditor,ReportEditor,useEditor,runCli,defineSuperEditor,createEditorChatPlugin])assert.equal(typeof fn,'function'); assert.deepEqual(validateChatPlugin(createEditorChatPlugin()),[]); assert.match(CLI_HELP,/super-editor/);
-console.log('Independent ten-tarball ESM, HTTP, MCP, React SSR and guarded edit smoke passed.');\n`);
+console.log('Independent ESM, HTTP, MCP, React SSR and guarded edit smoke passed.');\n`);
 console.log(execFileSync(process.execPath, [resolve(consumer, 'smoke.mjs')], { cwd: consumer, encoding: 'utf8' }).trim());
 writeFileSync(resolve(consumer, 'smoke.ts'), `import {createDocument,createEditor,createReportService,type Transaction} from '${packageName('core')}';
 import {renderDocument,mountEditor} from '${packageName('ui')}';

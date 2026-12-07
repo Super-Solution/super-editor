@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Exact version already committed in all ten packages
+        description: Exact version already committed in all eleven packages
         required: true
         type: string
       channel:

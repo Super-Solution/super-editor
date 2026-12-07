@@ -19,7 +19,9 @@ test('every package declares its side effects and resolves for bundlers and requ
     for (const [entry, conditions] of Object.entries(pkg.exports)) {
       if (typeof conditions === 'string') continue;
       assert.equal(conditions.default, conditions.import, `${pkg.name} ${entry}: a default condition next to import, so require() and non-import resolvers find the entry`);
-      assert.deepEqual(Object.keys(conditions), ['types', 'import', 'default'], `${pkg.name} ${entry}: condition order (types first)`);
+      const order = name === 'react-native' ? ['types', 'react-native', 'import', 'default'] : ['types', 'import', 'default'];
+      assert.deepEqual(Object.keys(conditions), order, `${pkg.name} ${entry}: condition order (types first)`);
+      if (name === 'react-native') assert.equal(conditions['react-native'], pkg.main, `${pkg.name}: native condition mirrors its entry`);
     }
   }
 });
