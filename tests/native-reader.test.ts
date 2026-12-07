@@ -7,7 +7,7 @@ import {
   type Actor, type BlockContent,
 } from '../packages/core/src/index.js';
 import {
-  annotationAnchors, blockMarks, fieldAnchors, markedRuns, publicAssetUrl, rawRange, readerLabels, readerRows,
+  annotationAnchors, blockMarks, fieldAnchors, findAnnotationThread, markedRuns, publicAssetUrl, rawRange, readerLabels, readerRows,
 } from '../packages/bindings/react-native/src/reader-model.js';
 
 const person: Actor = { id: 'reviewer', kind: 'human' };
@@ -58,7 +58,7 @@ test('annotation and field highlights use Core positions without altering format
   assert.equal(service.read().revision, document.revision);
 });
 
-test('annotation pins follow moved quotes and preserve an orphaned thread for the footer', () => {
+test('annotation pins and open threads follow moved and orphaned anchors', () => {
   const { document, service } = fixture();
   const box = createAnnotationBox(service, { now });
   const note = box.add(document, { author: person, body: 'Keep this context', parts: [{ blockId: 'details', quote: '___ 😀' }] });
@@ -67,9 +67,14 @@ test('annotation pins follow moved quotes and preserve an orphaned thread for th
   const rest = document.blocks.find(block => block.id === 'rest')!;
   const moved = { ...document, blocks: document.blocks.filter(block => block !== target)
     .map(block => block === rest ? { ...rest, content: target.content } : block) };
-  assert.equal(annotationAnchors(moved, box.snapshot()).get('rest')?.[0]?.parts[0]?.state, 'moved');
+  const movedAnchors = annotationAnchors(moved, box.snapshot());
+  assert.equal(movedAnchors.get('rest')?.[0]?.parts[0]?.state, 'moved');
+  assert.equal(findAnnotationThread(movedAnchors, 'details', note.value.id)?.parts[0]?.state, 'moved');
   const absent = { ...moved, blocks: moved.blocks.filter(block => block.id !== 'rest') };
-  assert.equal(annotationAnchors(absent, box.snapshot()).get(null)?.[0]?.parts[0]?.state, 'orphaned');
+  const absentAnchors = annotationAnchors(absent, box.snapshot());
+  assert.equal(absentAnchors.get(null)?.[0]?.parts[0]?.state, 'orphaned');
+  assert.equal(findAnnotationThread(absentAnchors, 'details', note.value.id)?.parts[0]?.state, 'orphaned');
+  assert.equal(findAnnotationThread(absentAnchors, 'details', 'removed'), undefined);
 });
 
 test('native asset policy requires credential-free HTTPS hostnames and keeps text alternatives available', () => {
