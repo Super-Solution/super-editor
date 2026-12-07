@@ -60,6 +60,12 @@ test('scanBlanks finds the usual blanks, guesses what they are for, and numbers 
   assert.equal(guessFieldKind('Email address'), 'email'); assert.equal(guessFieldKind('Contact e-mail'), 'email'); assert.equal(guessFieldKind('統一編號'), 'id'); assert.equal(guessFieldKind('Notes'), 'text');
 });
 
+test('the name of a blank is the words before its colon, not the bracket that opens before them', () => {
+  const editor = createEditor(createDocument({ id: 'd', title: 'd' }, { now }), { now });
+  editor.apply({ id: 's', actor: person, baseRevision: 0, operations: [{ type: 'insertBlock', block: { id: 'p', parentId: null, citationIds: [], content: { type: 'paragraph', runs: [{ text: '甲方（定作人：___）與乙方【承攬人：___】' }] } } }] });
+  assert.deepEqual(scanBlanks(editor.getSnapshot()).map(blank => blank.label), ['定作人', '承攬人']);
+});
+
 test('a blank inside a bracketed prompt is one blank, not two', () => {
   const editor = createEditor(createDocument({ id: 'd', title: 'd' }, { now }), { now });
   editor.apply({ id: 's', actor: person, baseRevision: 0, operations: [{ type: 'insertBlock', block: { id: 'p', parentId: null, citationIds: [], content: { type: 'paragraph', runs: [{ text: '金額：【待填：___元】' }] } } }] });
