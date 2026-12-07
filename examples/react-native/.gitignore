@@ -1,0 +1,7 @@
+.expo/
+android/
+ios/
+node_modules/
+dist/
+*.tgz
+package-lock.json

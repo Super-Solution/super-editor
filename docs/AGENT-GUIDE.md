@@ -14,6 +14,13 @@ Super Editor edits one **versioned report document**. Everything an agent does i
 
 ## Connect
 
+### Native React host
+
+Use the [native binding](../packages/bindings/react-native/README.md) for iOS
+and Android. Pass the same Core document or editor instance used by your
+other surfaces. The app may supply annotation and field boxes, plus a
+suggestion decision handler that applies a version-guarded transaction.
+
 ### MCP (Claude Desktop, Claude Code, Cursor and other MCP clients)
 
 `super-editor-mcp` serves one JSON document file over stdio. Every accepted edit is saved atomically to the file before the tool call returns; edits made to the file by other tools are picked up before the next call.

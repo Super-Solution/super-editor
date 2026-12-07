@@ -102,6 +102,8 @@ export type FieldInput = {
   blank?: string;
 };
 export type FieldResult<T> = { ok: true; value: T } | { ok: false; issues: EditorIssue[] };
+/** Compare a field and, optionally, its complete group with the records at the time of a queued write. */
+export type FieldWriteCondition = { field: FieldRecord; groupMembers?: readonly FieldRecord[] };
 export type FieldSkip = { fieldId: string; label: string; reason: string };
 export type FieldWrite = {
   /** The fields that changed, as they are now. */
@@ -134,12 +136,12 @@ export interface FieldBox {
   /** Make blanks into fields. All or nothing. A field that joins a group with a value takes it (the document changes). */
   define(inputs: readonly FieldInput[], actor: Actor): Promise<FieldResult<FieldWrite>>;
   /** Fill (or, with `''`, clear) fields. A linked field fills its whole group, unless `alone`: that unlinks it first. All or nothing. */
-  fill(values: readonly { fieldId: string; value: string; alone?: boolean }[], actor: Actor): Promise<FieldResult<FieldWrite>>;
+  fill(values: readonly { fieldId: string; value: string; alone?: boolean }[], actor: Actor, options?: { ifUnchanged?: FieldWriteCondition }): Promise<FieldResult<FieldWrite>>;
   /**
    * `linked: true` puts the fields in one group (`group`, or the group they share, or a new one) and makes them one value: if they hold
    * different values, `value` says which wins. `linked: false` unlinks them; they keep their group and their values.
    */
-  link(fieldIds: readonly string[], actor: Actor, options?: { linked?: boolean; group?: string; value?: string }): Promise<FieldResult<FieldWrite>>;
+  link(fieldIds: readonly string[], actor: Actor, options?: { linked?: boolean; group?: string; value?: string; ifUnchanged?: FieldWriteCondition }): Promise<FieldResult<FieldWrite>>;
   /** Forget fields. The words stay in the document as they are. */
   remove(fieldIds: readonly string[]): FieldResult<{ removed: string[] }>;
   clear(): void;

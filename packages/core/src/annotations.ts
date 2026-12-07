@@ -4,6 +4,7 @@ import type { AgentActionContext, AgentActionResult } from './actions.js';
 import { InputIssue, check, plainCopy, type Schema } from './input-check.js';
 import { withHints } from './issues.js';
 import { blockText, getBlock, orderedBlocks } from './query.js';
+import { copySidecar } from './sidecar-copy.js';
 import type { AsyncReportService } from './store.js';
 import type { ReportService } from './service.js';
 import type { TransportAction } from './transport-actions.js';
@@ -195,9 +196,9 @@ export function createAnnotationBox(service: ReportService | AsyncReportService,
   const now = options.now ?? (() => new Date().toISOString()), newId = options.newId ?? randomId;
   const canModerate = options.canModerate ?? ((actor: Actor) => actor.kind === 'human');
   const records = new Map<string, AnnotationRecord>(), listeners = new Set<() => void>();
-  for (const entry of options.initial ?? []) if (wellFormed(entry)) records.set(entry.id, structuredClone(entry));
+  for (const entry of options.initial ?? []) if (wellFormed(entry)) records.set(entry.id, copySidecar(entry));
   const changed = (): void => { for (const listener of [...listeners]) { try { listener(); } catch { /* a listener cannot break a change */ } } };
-  const copy = <T>(value: T): T => structuredClone(value);
+  const copy = copySidecar;
   const missing = (id: string) => bad(`No annotation "${id}".`, 'list_annotations shows the ones that exist. A restarted server forgets annotations it did not save.', 'input.annotationId', 'not-found');
   const mayModify = (actor: Actor, record: AnnotationRecord): boolean => sameActor(actor, record.author) || canModerate(actor);
   const refuse = (actor: Actor, record: AnnotationRecord, what: string) => bad(`${actor.id} may not ${what} an annotation by ${record.author.id}.`, 'Only its author, or a person, can. Add a reply instead.', 'actor');
@@ -309,9 +310,9 @@ export function createAnnotationBox(service: ReportService | AsyncReportService,
         const local = records.get(entry.id);
         if (!local) {
           if (records.size >= maxRecords) continue;
-          records.set(entry.id, structuredClone(entry)); result.added++;
+          records.set(entry.id, copySidecar(entry)); result.added++;
         } else if (Date.parse(entry.updatedAt) > Date.parse(local.updatedAt)) {
-          const next = structuredClone(entry); next.queued = local.queued;
+          const next = copySidecar(entry); next.queued = local.queued;
           if (local.sentAt === undefined) delete next.sentAt; else next.sentAt = local.sentAt;
           records.set(entry.id, next); result.updated++;
         }

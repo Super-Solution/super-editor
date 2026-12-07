@@ -2,6 +2,7 @@
 // Copyright 2026 SUPER SOLUTION LABS INC
 import { normalizeQuoteText } from './annotations.js';
 import { orderedBlocks } from './query.js';
+import { copySidecar } from './sidecar-copy.js';
 import { runsOf, textParts } from './text.js';
 import type { Block, InlineRun, ResearchDocument } from './types.js';
 
@@ -157,7 +158,7 @@ export function previewSuggestions(document: ResearchDocument, suggestions: read
   const kept: Edit[] = [];
   for (const edit of edits) { if (kept.some(other => clash(edit, other))) placements[edit.index]!.status = 'overlap'; else kept.push(edit); }
 
-  const next = structuredClone(document), nextById = new Map(next.blocks.map(block => [block.id, block]));
+  const next = copySidecar(document), nextById = new Map(next.blocks.map(block => [block.id, block]));
   for (const blockId of new Set(kept.map(edit => edit.blockId))) {
     const block = nextById.get(blockId)!, mine = kept.filter(edit => edit.blockId === blockId).sort((a, b) => a.start - b.start || a.end - b.end), runs = runsOf(block.content)!;
     const marked = mark(runs, mine);

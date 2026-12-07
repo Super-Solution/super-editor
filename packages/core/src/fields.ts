@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 SUPER SOLUTION LABS INC
-import { FIELD_KINDS, FIELD_LIMITS, type FieldBox, type FieldBoxOptions, type FieldInput, type FieldKind, type FieldRecord, type FieldResult, type FieldSkip, type FieldWrite } from './fields-types.js';
+import { FIELD_KINDS, FIELD_LIMITS, type FieldBox, type FieldBoxOptions, type FieldInput, type FieldKind, type FieldRecord, type FieldResult, type FieldSkip, type FieldWrite, type FieldWriteCondition } from './fields-types.js';
 import { clip, cloneUnits, collapse, guessFieldKind, hitsOf, locateFields, overlaps, placeFields, rawSpan, spliceUnit, unitsOf, viewOf, withUnits, type Hit } from './fields-text.js';
 import { withHints } from './issues.js';
 import { getBlock } from './query.js';
+import { copySidecar } from './sidecar-copy.js';
 import type { ReportService } from './service.js';
 import type { AsyncReportService } from './store.js';
 import type { Actor, EditorIssue, Operation, ResearchDocument } from './types.js';
@@ -27,8 +28,24 @@ const randomId = (prefix: string): string => {
 };
 
 type Draft = Map<string, FieldRecord>;
-const cloneDraft = (records: ReadonlyMap<string, FieldRecord>): Draft => new Map([...records].map(([id, record]) => [id, structuredClone(record)]));
+const cloneDraft = (records: ReadonlyMap<string, FieldRecord>): Draft => new Map([...records].map(([id, record]) => [id, copySidecar(record)]));
 const followers = (draft: Draft, group: string | undefined): FieldRecord[] => (group === undefined ? [] : [...draft.values()].filter(record => record.group === group && record.linked));
+function sameField(a: FieldRecord, b: FieldRecord | undefined): boolean {
+  return !!b && a.id === b.id && a.documentId === b.documentId && a.updatedAt === b.updatedAt && a.blockId === b.blockId && a.quote === b.quote
+    && a.prefix === b.prefix && a.suffix === b.suffix && a.blank === b.blank && a.value === b.value && a.group === b.group && a.linked === b.linked;
+}
+
+function fieldConflict(records: ReadonlyMap<string, FieldRecord>, condition?: FieldWriteCondition): { ok: false; issues: EditorIssue[] } | undefined {
+  if (!condition) return;
+  const { field, groupMembers } = condition;
+  const unchanged = sameField(field, records.get(field.id));
+  if (unchanged && !groupMembers) return;
+  if (unchanged && groupMembers) {
+    const members = [...records.values()].filter(record => record.group === field.group);
+    if (members.length === groupMembers.length && groupMembers.every(member => sameField(member, records.get(member.id)))) return;
+  }
+  return { ok: false, issues: [{ code: conflict, blockId: field.blockId, message: 'The field changed while it was open. Close it and review the current value before editing again.' }] };
+}
 const around = (norm: string, start: number, end: number): { prefix?: string; suffix?: string } => {
   const prefix = norm.slice(Math.max(0, start - FIELD_LIMITS.context), start), suffix = norm.slice(end, end + FIELD_LIMITS.context);
   return { ...(prefix ? { prefix } : {}), ...(suffix ? { suffix } : {}) };
@@ -42,13 +59,13 @@ export function createFieldBox(service: ReportService | AsyncReportService, opti
   const now = options.now ?? (() => new Date().toISOString()), newId = options.newId ?? (() => randomId('fld'));
   let records = new Map<string, FieldRecord>();
   const listeners = new Set<() => void>();
-  for (const entry of options.initial ?? []) if (wellFormed(entry)) records.set(entry.id, structuredClone(entry));
+  for (const entry of options.initial ?? []) if (wellFormed(entry)) records.set(entry.id, copySidecar(entry));
   const changed = (): void => { for (const listener of [...listeners]) { try { listener(); } catch { /* a listener cannot break a change */ } } };
   // One write at a time: each reads the document, plans, applies and then updates the records, which must not interleave.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(task: () => Promise<T>): Promise<T> => { const run = queue.then(task, task); queue = run.catch(() => undefined); return run; };
   const missing = (id: string) => bad(`No field "${id}".`, 'list_fields shows the ones that exist. A restarted server forgets fields it did not save.', 'input.fieldId', 'not-found');
-  const copy = <T>(value: T): T => structuredClone(value);
+  const copy = copySidecar;
   const read = async (): Promise<ResearchDocument> => service.read();
   const clean = (value: unknown, max: number, path: string, what: string, allowEmpty = false): { ok: true; value: string } | { ok: false; issues: EditorIssue[] } => {
     if (typeof value !== 'string') return bad(`${what} must be text.`, 'Send a string.', path);
@@ -214,11 +231,13 @@ export function createFieldBox(service: ReportService | AsyncReportService, opti
       if (!result.ok) return result;
       return finish(draft, result.value, notes, added.map(record => record.id));
     }),
-    fill: (values, actor) => serial(async () => {
+    fill: (values, actor, fillOptions) => serial(async () => {
       if (!isActor(actor)) return bad('Filling needs an actor.', 'Pass the actor ({ id, kind }) that does it.', 'actor');
       if (!Array.isArray(values) || values.length === 0) return bad('Nothing to fill.', 'Give at least one { fieldId, value }.', 'values');
       if (values.length > FIELD_LIMITS.batch) return bad(`At most ${FIELD_LIMITS.batch} fields per call.`, 'Split it into several calls.', 'values');
-      const document = await read(), draft = cloneDraft(records), changes = new Map<string, string>(), required = new Set<string>(), notes: string[] = [], at = now();
+      const document = await read(), stale = fieldConflict(records, fillOptions?.ifUnchanged);
+      if (stale) return stale;
+      const draft = cloneDraft(records), changes = new Map<string, string>(), required = new Set<string>(), notes: string[] = [], at = now();
       // Unlink the ones that ask to be alone first, so the order of the list never changes the outcome.
       for (const entry of values) {
         const record = draft.get(entry?.fieldId);
@@ -244,9 +263,11 @@ export function createFieldBox(service: ReportService | AsyncReportService, opti
       if (!isActor(actor)) return bad('Linking needs an actor.', 'Pass the actor ({ id, kind }) that does it.', 'actor');
       if (!Array.isArray(fieldIds) || fieldIds.length === 0) return bad('Name the fields.', 'Give field ids from list_fields.', 'fieldIds');
       if (fieldIds.length > FIELD_LIMITS.batch) return bad(`At most ${FIELD_LIMITS.batch} fields per call.`, 'Split it into several calls.', 'fieldIds');
+      const document = await read(), stale = fieldConflict(records, linkOptions.ifUnchanged);
+      if (stale) return stale;
       const draft = cloneDraft(records), chosen: FieldRecord[] = [];
       for (const id of fieldIds) { const record = draft.get(id); if (!record) return missing(id); if (!chosen.includes(record)) chosen.push(record); }
-      const at = now(), notes: string[] = [], document = await read();
+      const at = now(), notes: string[] = [];
       if (linkOptions.linked === false) {
         for (const record of chosen) {
           if (record.group === undefined) notes.push(`"${record.label}" is in no group, so there is nothing to unlink.`);
@@ -282,8 +303,8 @@ export function createFieldBox(service: ReportService | AsyncReportService, opti
         if (!wellFormed(entry)) continue;
         seen.add(entry.id);
         const local = records.get(entry.id);
-        if (!local) { if (records.size >= maxRecords) continue; records.set(entry.id, structuredClone(entry)); result.added++; }
-        else if (Date.parse(entry.updatedAt) > Date.parse(local.updatedAt)) { records.set(entry.id, structuredClone(entry)); result.updated++; }
+        if (!local) { if (records.size >= maxRecords) continue; records.set(entry.id, copySidecar(entry)); result.added++; }
+        else if (Date.parse(entry.updatedAt) > Date.parse(local.updatedAt)) { records.set(entry.id, copySidecar(entry)); result.updated++; }
       }
       if (mergeOptions?.prune) for (const id of [...records.keys()]) if (!seen.has(id)) { records.delete(id); result.removed++; }
       if (result.added || result.updated || result.removed) changed();

@@ -28,3 +28,11 @@ Hosts whose documents live in a database implement `DocumentStore` (see [PERSIST
 Undo/redo create new revisions, do not decrease block versions, and require the exact current revision. The bounded session history is separate from document serialization. Production hosts can persist immutable revisions and transaction idempotency records, but must define retention, access controls, durable recovery, and concurrent writers.
 
 Format fields intentionally cover only screen/A4/letter presentation, generic font family, font size, and line height. Browser print styling is a preview. There is no promise of Word layout or a full Notion feature set. Export to Word is a regenerated file, not a layout-faithful copy: what it cannot carry is reported as warnings (see [FORMATS.md](FORMATS.md)), and it has not been verified in Microsoft Word itself. Word import (`importDocx`) builds a new document from a file and reports what the document cannot hold, with comments and tracked changes returned beside it.
+
+## React Native binding
+
+The React Native binding depends on Core and renders the same
+`ResearchDocument` using native views. Annotation, suggestion and field
+data use Core sidecars. Editing submits the same guarded transactions as
+other bindings. The host owns media loading, persistence and permissions.
+See the [native package readme](../packages/bindings/react-native/README.md).
