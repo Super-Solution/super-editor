@@ -191,6 +191,7 @@ function ReportContent({ original, options, theme, labels }: {
       ref={list} data={options.loading ? [] : rows} keyExtractor={keyOf}
       renderItem={renderItem} keyboardShouldPersistTaps="handled" initialNumToRender={12}
       onScrollToIndexFailed={retryScroll}
+      {...(options.onRefresh ? { onRefresh: options.onRefresh, refreshing: options.refreshing ?? false } : {})}
       contentContainerStyle={{ width: '100%', maxWidth: 840, alignSelf: 'center', padding: 16, gap: 14 }}
       {...(header === null ? {} : { ListHeaderComponent: <View>{header}</View> })}
       {...(empty === null || empty === false ? {} : { ListEmptyComponent: <View>{empty}</View> })}
