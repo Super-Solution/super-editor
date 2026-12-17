@@ -2,6 +2,12 @@
 
 All notable changes to the eleven `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## Unreleased
+
+### Added
+
+- `diffBlock(before, after)` and `classifyChanges(a, b)` in core: tell a change of format (marks, a heading level, a list style, alignment, a callout tone, the block's type, chart appearance) from a change of substance (words, links, citations, a ticked to-do, table shape, chart values). Word-level, Chinese, Japanese and Korean characters count as words, white space and run splits are ignored (exact in code blocks). `diffDocuments` and its output are unchanged. The docx redline keeps its own word comparison.
+
 ## 0.13.1
 
 ### Added

@@ -11,7 +11,7 @@ console.log(service.read());
 
 `editor.apply(transaction)` checks `baseRevision` and block `expectedVersion`; rejected edits commit nothing. Default stale edits reject. `rebase-safe` permits only unchanged, version-guarded block content updates. Re-read after a conflicting human edit. Undo/redo require an exact document revision and are session state, not persisted audit history.
 
-Helpers for agents and hosts (see docs/API-CONTRACT.md): `findBlocks`/`getOutline` to read, `b.*`, `chart.*`, `runs()` and the fluent `transaction(editor, actor)` to write, `toMarkdown`/`fromMarkdown`/`toHTML`/`toPlainText` to exchange, plus `stats`, `diffDocuments` and `summarizeRevision`.
+Helpers for agents and hosts (see docs/API-CONTRACT.md): `findBlocks`/`getOutline` to read, `b.*`, `chart.*`, `runs()` and the fluent `transaction(editor, actor)` to write, `toMarkdown`/`fromMarkdown`/`toHTML`/`toPlainText` to exchange, plus `stats`, `diffDocuments`, `summarizeRevision`, and `diffBlock` / `classifyChanges` to tell format changes from substance changes.
 
 ```js
 import { transaction, b, chart } from '@supersolutions/super-editor-core';
