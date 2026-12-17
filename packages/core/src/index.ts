@@ -10,6 +10,7 @@ export { b, chart, op, runs, plainRuns, createBlockId, reservedIds, transaction,
 export { toMarkdown, fromMarkdown, toHTML, toPlainText, escapeHtml, chartFallback, chartTable, type MarkdownOptions, type FromMarkdownOptions, type HtmlOptions, type PlainTextOptions } from './markdown.js';
 export { stats, countWords, type DocumentStats } from './stats.js';
 export { diffDocuments, summarizeRevision, type DocumentDiff } from './diff.js';
+export { classifyChanges, diffBlock, type BlockChange, type BlockChangeKind, type ChangeSource, type ChangeSplit, type FormatChange, type MarkName, type TextChange } from './block-diff.js';
 export { reviewProposal, type ProposalChange, type ProposalReview, type ProposalStatus } from './proposal.js';
 export { defaultHint, withHints, formatIssues } from './issues.js';
 export { createReportService, validationFailure, type ReportService } from './service.js';
