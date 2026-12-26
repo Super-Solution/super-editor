@@ -3,6 +3,7 @@
 export { InteractionContext, InteractionProvider, InteractionLabelsContext, SurfaceContext, useBlockRect, useCoarsePointer, useDocumentRevision, useInteraction, useInteractionState, useInteractionLabels, useSurface } from './context.js';
 export { useCommands, useCreateInteraction, useDragAndDrop, useSelection, useShortcuts, useSlashMenu, useSurfaceBinding } from './hooks.js';
 export { defaultInteractionLabels, mergeInteractionLabels } from './labels.js';
+export { zhTW } from './zh-tw.js';
 export type { InteractionLabels } from './labels.js';
 export { BlockGutter, BlockOutline, DropIndicator, SelectionOverlay } from './Gutter.js';
 export type { BlockGutterProps } from './Gutter.js';

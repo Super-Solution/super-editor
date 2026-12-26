@@ -380,7 +380,7 @@ export function createInteraction(editor: Editor, options: InteractionOptions = 
     setOpen: (blockId, open) => immediate(blockId, 'setOpen', (content) => content.type === 'toggle' ? { ...content, open } : null),
     table: {
       addRow(blockId, at) { const result = immediate(blockId, 'tableAddRow', (content) => content.type === 'table' ? tableAddRow(content, at) : null); if (result?.ok) { const block = blockOf(blockId); if (block?.content.type === 'table') api.edit.start(blockId, { field: cellField(at ?? block.content.rows.length - 1, 0), caret: 'start' }); } return result; },
-      addColumn(blockId, at) { const result = immediate(blockId, 'tableAddColumn', (content) => content.type === 'table' ? tableAddColumn(content, at) : null); if (result?.ok) { const block = blockOf(blockId); if (block?.content.type === 'table') api.edit.start(blockId, { field: cellField(-1, at ?? block.content.columns.length - 1), caret: 'end' }); } return result; },
+      addColumn(blockId, at) { const result = immediate(blockId, 'tableAddColumn', (content) => content.type === 'table' ? tableAddColumn(content, at, (number) => t('Column {number}', { number })) : null); if (result?.ok) { const block = blockOf(blockId); if (block?.content.type === 'table') api.edit.start(blockId, { field: cellField(-1, at ?? block.content.columns.length - 1), caret: 'end' }); } return result; },
       removeRow: (blockId, row) => immediate(blockId, 'tableRemoveRow', (content) => content.type === 'table' ? tableRemoveRow(content, row) : null),
       removeColumn: (blockId, column) => immediate(blockId, 'tableRemoveColumn', (content) => content.type === 'table' ? tableRemoveColumn(content, column) : null),
       setAlign: (blockId, column, align) => immediate(blockId, 'tableAlign', (content) => content.type === 'table' ? tableSetAlign(content, column, align) : null),
@@ -811,7 +811,7 @@ export function createInteraction(editor: Editor, options: InteractionOptions = 
       store.set({ prompt: { kind: 'url', item, blockId: state.blockId, error: null } });
       return null;
     }
-    const created = item.create({ now: now(), ...(input === undefined ? {} : { input }) });
+    const created = item.create({ now: now(), t, ...(input === undefined ? {} : { input }) });
     const empty = stripped.type === 'paragraph' && runsPlainText(stripped.runs) === '' && !stripped.runs.some((run) => run.citationId !== undefined);
     const ids = makeIds(), operations: Operation[] = [];
     let focusId = state.blockId;
@@ -837,7 +837,7 @@ export function createInteraction(editor: Editor, options: InteractionOptions = 
     const result = drafts.guarded([state.blockId], () => run('slash', operations));
     setSlash(null);
     if (!result.ok) return result;
-    notify({ kind: 'success', message: 'Inserted {item}', params: { item: item.label.toLowerCase() }, blockIds: [focusId] });
+    notify({ kind: 'success', message: 'Inserted {item}', params: { item: /^[\x20-\x7e]*$/.test(item.label) ? item.label.toLowerCase() : item.label }, blockIds: [focusId] });
     if (trailing) api.edit.start(trailing, { field: 'main', caret: 'start' });
     else { const entry = editTargetFor({ id: focusId, content: created }, 'start'); if (entry) api.edit.start(focusId, { field: entry.field ?? 'main', caret: 'start' }); }
     return result;
@@ -900,7 +900,7 @@ export function createInteraction(editor: Editor, options: InteractionOptions = 
       if (turnChildren.some((child) => !child.disabled)) actions.push({ id: 'turn-into', label: t('Turn into'), icon: '↻', children: turnChildren, disabled: readOnly });
       const duplicateShortcut = shortcutLabel('block.duplicate'), upShortcut = shortcutLabel('block.moveUp'), downShortcut = shortcutLabel('block.moveDown');
       actions.push({ id: 'duplicate', label: t('Duplicate'), icon: '⧉', disabled: readOnly, ...(duplicateShortcut ? { shortcut: duplicateShortcut } : {}) });
-      if (single) actions.push({ id: 'copy-id', label: t('Copy block ID'), icon: '#' }, { id: 'copy-link', label: 'Copy link to block', icon: '⚓' });
+      if (single) actions.push({ id: 'copy-id', label: t('Copy block ID'), icon: '#' }, { id: 'copy-link', label: t('Copy link to block'), icon: '⚓' });
       actions.push({ id: 'copy', label: t('Copy as markdown'), icon: '⎘' });
       actions.push({ id: 'move-up', label: t('Move up'), icon: '↑', disabled: readOnly, ...(upShortcut ? { shortcut: upShortcut } : {}) }, { id: 'move-down', label: t('Move down'), icon: '↓', disabled: readOnly, ...(downShortcut ? { shortcut: downShortcut } : {}) });
       if (blocks.every((block) => block.parentId !== null) && blocks.every((block) => block.parentId === blocks[0]!.parentId)) actions.push({ id: 'move-out', label: t('Move out of section'), icon: '⇤', disabled: readOnly });

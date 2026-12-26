@@ -110,3 +110,24 @@ Mount it inside the composer's provider. The chip appears above the input; remov
 ## Persistence and several documents
 
 One box belongs to one document. A host with several documents keeps one box for each (`annotationActionsFor(service => boxes.get(service))` serves them all from one action list, and the chat plugin does exactly this). `box.clear()` is for a host that replaces the document.
+
+## Keeping a box and a server in step
+
+`createSidecarSync(box, store, options?)` from `-core` runs the loop a host would otherwise write. The store is yours, three functions already bound to one document:
+
+```ts
+const sync = createSidecarSync(box, {
+  list: () => api.annotations(documentId),                 // AnnotationRecord[]
+  put: (record) => api.putAnnotation(documentId, record),  // create or replace; return the stored record
+  remove: (id) => api.deleteAnnotation(documentId, id),
+}, { onError: ({ operation, error }) => report(operation, error) });
+sync.start();          // reads, then follows the box
+// …when the document is closed:
+await sync.stop();     // sends what is left
+```
+
+- A change is sent 500 ms later (`debounceMs`), one request at a time. The store is read every 10 s while the page is visible (`pollMs`, 0 to turn off) and again when the page comes back.
+- Conflicts are per record and follow `box.merge`: **the later `updatedAt` wins**, so two replies written to the same annotation at the same moment keep only one. A store that needs more must merge replies itself in `put` and return the result.
+- `queued` and `sentAt` are this page's own (`localKeys`) and send nothing.
+- Failures are read from a numeric `status` on what your functions throw. 404 from `list` or `put` ends the sync (the document is gone). Other 4xx, except 401, 408, 425 and 429, are a refusal: the record is not sent again until it changes, and a refused removal comes back on the next read. Anything else is retried.
+- The same function serves a `FieldBox` (see [FIELDS.md](FIELDS.md#saving)). Without `onError` a failing store is silent, so pass one.

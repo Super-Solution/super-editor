@@ -59,11 +59,12 @@ export function tableAddRow(table: TableContent, at: number = table.rows.length)
   rows.splice(index, 0, table.columns.map(() => ''));
   return { ...table, rows };
 }
-export function tableAddColumn(table: TableContent, at: number = table.columns.length): TableContent | null {
+/** `heading` names the new column; the number is its position in the count, starting at 1. */
+export function tableAddColumn(table: TableContent, at: number = table.columns.length, heading: (number: number) => string = (number) => `Column ${number}`): TableContent | null {
   if (table.columns.length >= LIMITS.tableColumns || table.rows.length * (table.columns.length + 1) > LIMITS.tableCells) return null;
   const index = Math.max(0, Math.min(table.columns.length, at));
   const insert = <T,>(list: readonly T[], value: T): T[] => { const copy = [...list]; copy.splice(index, 0, value); return copy; };
-  const next: TableContent = { ...table, columns: insert(table.columns, `Column ${table.columns.length + 1}`), rows: table.rows.map((row) => insert(row, '')) };
+  const next: TableContent = { ...table, columns: insert(table.columns, heading(table.columns.length + 1)), rows: table.rows.map((row) => insert(row, '')) };
   if (table.align) next.align = insert(table.align, 'left');
   return next;
 }

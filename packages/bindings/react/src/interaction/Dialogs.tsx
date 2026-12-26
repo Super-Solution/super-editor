@@ -80,7 +80,7 @@ export function ChartEditor({ interaction: explicit }: { interaction?: Interacti
     onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); } }}>
     {text('title', spec.title, labels.chartTitle, first)}
     <label className="se-field"><span className="se-field-label">{labels.chartKind}</span>
-      <select value={spec.kind} onChange={(event) => interaction.commands.patchChart(id, { kind: event.target.value })}>{kinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}</select></label>
+      <select value={spec.kind} onChange={(event) => interaction.commands.patchChart(id, { kind: event.target.value })}>{kinds.map((kind) => <option key={kind} value={kind}>{labels.chartKindName(kind)}</option>)}</select></label>
     {text('caption', spec.caption, labels.chartCaption)}
     {text('source', spec.source, labels.chartSource)}
     {bar ? <div className="se-field-row">

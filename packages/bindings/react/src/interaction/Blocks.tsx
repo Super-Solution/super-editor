@@ -108,7 +108,7 @@ function CodeEditable({ block, content }: { block: Block; content: Extract<Block
   const interaction = useInteraction(), labels = useInteractionLabels();
   return <div className="se-code">
     <div className="se-code-bar">
-      <input key={content.language} className="se-code-language-input" data-se-no-edit aria-label={labels.codeLanguage} defaultValue={content.language} placeholder="language" spellCheck={false} maxLength={40}
+      <input key={content.language} className="se-code-language-input" data-se-no-edit aria-label={labels.codeLanguage} defaultValue={content.language} placeholder={labels.codeLanguagePlaceholder} spellCheck={false} maxLength={40}
         onBlur={(event) => { if (event.target.value !== content.language) interaction.commands.setCodeLanguage(block.id, event.target.value); }}
         onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); (event.target as HTMLInputElement).blur(); } }} />
     </div>
