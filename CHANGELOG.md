@@ -2,6 +2,12 @@
 
 All notable changes to the eleven `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## 0.15.1
+
+### Changed
+
+- `@supersolutions/super-editor-chat-plugin` depends on `@supersolutions/super-protocol` 0.6.0 (it was 0.4.2), the version Super Chat 0.11.0 uses, so a project with the plugin and Super Chat installs one copy of the protocol. No editor behaviour changes.
+
 ## 0.15.0
 
 ### Added
