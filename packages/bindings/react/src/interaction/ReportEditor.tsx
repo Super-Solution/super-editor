@@ -79,8 +79,8 @@ export function EditorControls({ interaction: explicit }: { interaction?: Intera
   return <div className="se-controls super-editor-controls" role="toolbar" aria-label={labels.surface}>
     <button type="button" className="se-button" onMouseDown={keepFocus} onClick={() => commands.undo()} disabled={commands.readOnly}>{labels.undo}</button>
     <button type="button" className="se-button" onMouseDown={keepFocus} onClick={() => commands.redo()} disabled={commands.readOnly}>{labels.redo}</button>
-    <select aria-label={labels.documentFont} value={report.format.font} disabled={commands.readOnly} onChange={(event) => commands.setFormat({ font: event.target.value as ResearchDocument['format']['font'] })}><option value="sans">sans</option><option value="serif">serif</option><option value="mono">mono</option></select>
-    <select aria-label={labels.documentPage} value={report.format.page} disabled={commands.readOnly} onChange={(event) => commands.setFormat({ page: event.target.value as ResearchDocument['format']['page'] })}><option value="screen">screen</option><option value="A4">A4</option><option value="letter">letter</option></select>
+    <select aria-label={labels.documentFont} value={report.format.font} disabled={commands.readOnly} onChange={(event) => commands.setFormat({ font: event.target.value as ResearchDocument['format']['font'] })}>{['sans', 'serif', 'mono'].map((value) => <option key={value} value={value}>{labels.fontName(value)}</option>)}</select>
+    <select aria-label={labels.documentPage} value={report.format.page} disabled={commands.readOnly} onChange={(event) => commands.setFormat({ page: event.target.value as ResearchDocument['format']['page'] })}>{['screen', 'A4', 'letter'].map((value) => <option key={value} value={value}>{labels.pageName(value)}</option>)}</select>
     <button type="button" className="se-button" onClick={() => interaction.toggleHelp()} aria-haspopup="dialog">{labels.help}</button>
   </div>;
 }

@@ -79,6 +79,8 @@ Filling changes the document through the box's service. Give the view the new `s
 
 The box is in memory. Save `box.snapshot()` from `box.subscribe(...)` and pass it back as `createFieldBox(service, { initial })`; `box.merge(records, { prune? })` takes in records changed elsewhere (a later `updatedAt` wins). In the chat plugin: `fields: { initial, onChange }`.
 
+To keep the records on a server, `createSidecarSync(box, store)` sends and reads them ([ANNOTATIONS.md](ANNOTATIONS.md#keeping-a-box-and-a-server-in-step)). It saves the field records only. Filling also changes the document's text, which your document saving carries; a host that needs both written together does that in its own save.
+
 ## Suggestions and exports
 
 A suggested change (`previewSuggestions`) works on the text as it is, blank or filled. Exporting a document with unfilled blanks is allowed: the blanks go out as they are. Hosts that must not export a half-filled contract check `box.progress(document).empty` first.

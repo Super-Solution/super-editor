@@ -2,6 +2,18 @@
 
 All notable changes to the eleven `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## 0.15.0
+
+### Added
+
+- **Traditional Chinese (Taiwan) preset** (`-ui`, `-react`): `zhTW`. `<ReportEditor {...zhTW.editor} />` translates the editor, slash menu, notices, shortcut help and the placeholder words of new blocks; `zhTW` in `-ui` has the labels for annotations, suggestions and fields.
+- **`createSidecarSync`** (`-core`): keeps an annotation or field box and a host's store in step (debounce, serialized saves, poll and refresh when the page is visible again, refusal and gone handling).
+- `InteractionLabels` gains `codeLanguagePlaceholder`, `chartKindName`, `fontName` and `pageName`, so the last hard-coded strings can be translated. `tableAddColumn` takes an optional heading function, and `SlashContext` an optional `t`.
+
+### Fixed
+
+- "Copy link to block" in the block menu, and the address field names of the image and chart dialogs, now go through `messages`.
+
 ## 0.14.0
 
 ### Added

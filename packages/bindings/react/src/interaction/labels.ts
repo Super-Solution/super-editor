@@ -17,6 +17,8 @@ export type InteractionLabels = {
   fieldHeaderCell: (column: number) => string;
   fieldCell: (row: number, column: number) => string;
   codeLanguage: string;
+  /** Hint inside the empty code language box. */
+  codeLanguagePlaceholder: string;
   addBlock: string;
   dragHandle: string;
   slashMenu: string;
@@ -35,6 +37,10 @@ export type InteractionLabels = {
   blockMenu: string;
   linkDialog: string; linkUrl: string; linkApply: string; linkRemove: string; cancel: string;
   urlDialog: string; urlInsert: string;
+  /** Names of the values offered by the chart type, document font and page format menus. */
+  chartKindName: (kind: string) => string;
+  fontName: (font: string) => string;
+  pageName: (page: string) => string;
   chartEditor: string; chartTitle: string; chartKind: string; chartCaption: string; chartSource: string; chartStacked: string; chartHorizontal: string; done: string;
   shortcutHelp: string; shortcutHelpClose: string; shortcutHelpHint: string; markdownShortcuts: string;
   conflictTitle: string; conflictKeepMine: string; conflictUseLatest: string; conflictDeleted: string;
@@ -60,6 +66,7 @@ export const defaultInteractionLabels: InteractionLabels = {
   fieldHeaderCell: (column) => `Column ${column} heading`,
   fieldCell: (row, column) => `Row ${row}, column ${column}`,
   codeLanguage: 'Code language',
+  codeLanguagePlaceholder: 'language',
   addBlock: 'Add a block below',
   dragHandle: 'Drag to move, or open the block menu',
   slashMenu: 'Insert a block',
@@ -76,6 +83,9 @@ export const defaultInteractionLabels: InteractionLabels = {
   blockMenu: 'Block actions',
   linkDialog: 'Edit link', linkUrl: 'Link address (https)', linkApply: 'Apply', linkRemove: 'Remove link', cancel: 'Cancel',
   urlDialog: 'Add address', urlInsert: 'Insert',
+  chartKindName: (kind) => kind,
+  fontName: (font) => font,
+  pageName: (page) => page,
   chartEditor: 'Chart settings', chartTitle: 'Title', chartKind: 'Chart type', chartCaption: 'Caption', chartSource: 'Source', chartStacked: 'Stacked', chartHorizontal: 'Horizontal bars', done: 'Done',
   shortcutHelp: 'Keyboard shortcuts', shortcutHelpClose: 'Close shortcuts', shortcutHelpHint: 'Press Esc to close', markdownShortcuts: 'Markdown shortcuts',
   conflictTitle: 'This block was changed elsewhere', conflictKeepMine: 'Keep my version', conflictUseLatest: 'Use the latest', conflictDeleted: 'The block you were editing was deleted.',

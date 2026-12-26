@@ -22,11 +22,20 @@ All colors, fonts, spacing and shape are `--se-*` custom properties (see `tokens
 
 ## Languages and formats
 
+**Traditional Chinese (Taiwan) is built in.** `zhTW` covers the render layer, the interactive editor, the slash menu, notices, shortcut help, annotations, suggestions, fields and the placeholder words of newly inserted blocks. Everything stays English until you pass it.
+
+```tsx
+import { zhTW } from '@supersolutions/super-editor-react';
+<ReportEditor editor={editor} actor={actor} {...zhTW.editor} />;
+```
+
+Without React, import `zhTW` from `@supersolutions/super-editor-ui`: `createInteraction(editor, { actor, ...zhTW.interaction })`, `renderDocument(report, { labels: zhTW.labels })`, and `labels: zhTW.annotations` / `.suggestions` / `.fields` on the matching `attach…` call. To word something your own way, spread the group and override the key: `{ ...zhTW.annotations, commentPlaceholder: '…' }`. Validation messages from the core stay English (map `issue.code`), and the React Native package has its own `editorLabels(locale)`.
+
 - `labels` (all components) translates the UI strings, including the classic editor controls (`labels.classic`) and the proposal panel (`labels.proposal`).
 - `interactionLabels` and `slashLabels` translate the interactive editor's components and slash menu.
 - `messages` translates the interaction layer's own strings (notices, block-menu entries, shortcut help), keyed by the English text: `messages={{ 'Block ID copied': '區塊 ID 已複製', Duplicate: '複製' }}`. Messages that come from the core (validation issues) carry a stable `code` you can map yourself.
   - **A notice with a number or a name is a template**, and the template is the key: `'Pasted {count} blocks'`, `'Pasted {count} block'`, `'Duplicated {count} blocks'`, `'Turned {count} blocks into {type}'`, `'Inserted {item}'`, `'The image is larger than {size} MB.'`, `'Uploading {count} images…'`. English has two forms where a count is involved (one key for exactly 1, one for the rest); a language with other plural rules gives a **function** instead of a string, `{ 'Pasted {count} blocks': ({ count }) => … }`, which receives the parameters (use `Intl.PluralRules`). A placeholder with no value stays as written, and a block kind inside a template (`{type}`) is translated through the same dictionary (`'Heading 2'`).
-  - Every `FeedbackEvent` that was made from a template also carries `template` (the English key) and `params`, so a host that draws its own notices through `onFeedback` can translate or format them itself. The keys are listed by running the editor, not by a catalogue: `interaction.t` is the same function.
+  - Every `FeedbackEvent` that was made from a template also carries `template` (the English key) and `params`, so a host that draws its own notices through `onFeedback` can translate or format them itself. `zhTW.interaction.messages` from `-ui` lists the built-in keys; `interaction.t` is the same function.
 - `locale` and `timeZone` format timestamps and the "Updated" time for people (`Intl.DateTimeFormat`, medium date and short time; the machine-readable `dateTime` and a tooltip keep the ISO value). Without either, the ISO text is shown as before.
 
 ## Pasting and images

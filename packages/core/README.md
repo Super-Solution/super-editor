@@ -26,6 +26,10 @@ Exporters, importers and loss warnings: `createFormatRegistry()`, `markdownExpor
 
 ESM, Node.js 22+ or a modern ES2022 browser/bundler. GPL-3.0-or-later; LICENSE is included. Research reporting only; no trade execution.
 
+## Sidecar sync
+
+`createSidecarSync(box, store)` keeps an annotation or field box and your server in step: debounced, one request at a time, re-read on a timer and when the page is visible again. See [docs/ANNOTATIONS.md](../../docs/ANNOTATIONS.md#keeping-a-box-and-a-server-in-step).
+
 ## Report templates
 
 `createTemplate(kind, { idPrefix?, subject?, parentId? })` returns ordered `BlockInput[]` for an `insertBlocks` operation: `equity`, `macro`, `portfolio`, `strategy`, `arbitrage`, `comparison` or `blank` (also exported as `equityTemplate` and so on; `templateTitle`, `listTemplates`, `TEMPLATE_KINDS`). Templates are structure and guidance only (empty tables, placeholders, a "Data and methodology" section and an analysis-only note); they contain no data.

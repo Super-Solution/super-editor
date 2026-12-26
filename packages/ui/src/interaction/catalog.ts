@@ -2,10 +2,16 @@
 // Copyright 2026 SUPER SOLUTION LABS INC
 import type { BlockContent, CalloutTone, ChartKind, ChartSpec } from '@supersolutions/super-editor-core';
 import { blankContent } from './convert.js';
+import { translator, type Translate } from './messages.js';
 
 /** Everything the "/" menu and the "+" button can insert. Chart items insert a valid, clearly labelled placeholder chart. */
 export type SlashInput = { kind: 'url'; label: string; placeholder: string };
-export type SlashContext = { now: string; input?: string };
+export type SlashContext = {
+  now: string; input?: string;
+  /** Translates the placeholder words a new block starts with (column headings, sample chart labels). English when omitted. */
+  t?: Translate;
+};
+const english = translator();
 export type SlashItem = {
   id: string; label: string; description: string; group: string;
   /** Short decorative glyph; hosts may map `id` to their own icon set. */
@@ -50,6 +56,20 @@ const CHART_ENTRIES: readonly { kind: ChartKind; label: string; description: str
   { kind: 'heatmap', label: 'Heatmap', description: 'Matrix of values as colours', keywords: ['correlation', 'matrix', 'grid'] },
   { kind: 'waterfall', label: 'Waterfall chart', description: 'Step-by-step build-up of a total', keywords: ['bridge', 'delta', 'walk'] },
 ];
+/** The sample words of a placeholder chart in the host's language. Numbers and series pairing are unchanged. */
+function localizeChart(spec: ChartSpec, t: Translate): ChartSpec {
+  const word = (text: string): string => t(text);
+  return {
+    ...spec,
+    ...(spec.title === undefined ? {} : { title: word(spec.title) }),
+    ...(spec.caption === undefined ? {} : { caption: word(spec.caption) }),
+    labels: spec.labels.map(word),
+    series: spec.series.map((series) => ({ ...series, name: word(series.name) })),
+    ...(spec.points ? { points: spec.points.map((point) => ({ ...point, series: word(point.series) })) } : {}),
+    ...(spec.ohlc ? { ohlc: spec.ohlc.map((bar) => ({ ...bar, t: word(bar.t) })) } : {}),
+    ...(spec.matrix ? { matrix: { ...spec.matrix, rows: spec.matrix.rows.map(word), columns: spec.matrix.columns.map(word) } } : {}),
+  };
+}
 const calloutItem = (tone: CalloutTone, label: string, description: string, icon: string, keywords: readonly string[], hint?: string): SlashItem => ({
   id: `callout-${tone}`, label, description, group: 'Basic blocks', icon, keywords: ['callout', 'alert', 'note', ...keywords], ...(hint ? { hint } : {}),
   create: () => blankContent('callout', tone),
@@ -75,14 +95,14 @@ export function createSlashCatalog(labels: SlashLabels = {}): SlashItem[] {
     item('code', 'Code', 'Monospaced code block', 'Basic blocks', '</>', ['snippet', 'pre', 'monospace', 'program'], () => blankContent('code'), { hint: '```' }),
     item('divider', 'Divider', 'Visually separate parts of the page', 'Basic blocks', '—', ['hr', 'rule', 'line', 'separator'], () => ({ type: 'divider' }), { hint: '---' }),
     item('section', 'Section', 'A titled part of the report that holds other blocks', 'Report', '§', ['chapter', 'group', 'container'], () => blankContent('section')),
-    item('table', 'Table', 'Rows and columns of text', 'Report', '▦', ['grid', 'spreadsheet', 'data'], () => ({ type: 'table', columns: ['Column 1', 'Column 2', 'Column 3'], rows: [['', '', ''], ['', '', '']] })),
-    item('metrics', 'Key metrics', 'A row of headline numbers with changes', 'Report', 'Σ', ['kpi', 'stats', 'numbers', 'summary'], () => ({ type: 'metrics', items: [{ label: 'Metric', value: '0', tone: 'neutral' }] })),
+    item('table', 'Table', 'Rows and columns of text', 'Report', '▦', ['grid', 'spreadsheet', 'data'], ({ t = english }) => ({ type: 'table', columns: [1, 2, 3].map((number) => t('Column {number}', { number })), rows: [['', '', ''], ['', '', '']] })),
+    item('metrics', 'Key metrics', 'A row of headline numbers with changes', 'Report', 'Σ', ['kpi', 'stats', 'numbers', 'summary'], ({ t = english }) => ({ type: 'metrics', items: [{ label: t('Metric'), value: '0', tone: 'neutral' }] })),
     item('toc', 'Table of contents', 'Links to every heading and section', 'Report', '≡', ['contents', 'outline', 'index', 'navigation'], () => ({ type: 'toc' })),
     item('pageBreak', 'Page break', 'Start a new page when printing', 'Report', '⤕', ['print', 'pdf', 'new page'], () => ({ type: 'pageBreak' })),
-    item('timestamp', 'Data timestamp', 'Mark when the data was checked', 'Report', '⏱', ['date', 'time', 'as of', 'updated'], (context) => ({ type: 'timestamp', at: context.now, label: 'Data as of' })),
+    item('timestamp', 'Data timestamp', 'Mark when the data was checked', 'Report', '⏱', ['date', 'time', 'as of', 'updated'], ({ now, t = english }) => ({ type: 'timestamp', at: now, label: t('Data as of') })),
     item('image', 'Image', 'An https image with caption', 'Report', '▣', ['picture', 'photo', 'figure', 'screenshot'], (context) => ({ type: 'image', url: context.input ?? '', alt: '' }), { input: { kind: 'url', label: 'Image URL', placeholder: 'https://example.com/figure.png' } }),
     item('embed', 'Super Chart embed', 'Embed an interactive chart by https link', 'Report', '⬡', ['superchart', 'iframe', 'interactive', 'live chart'], (context) => ({ type: 'embed', provider: 'superchart', url: context.input ?? '', title: 'Super Chart' }), { input: { kind: 'url', label: 'Chart URL', placeholder: 'https://charts.example.com/view/abc' } }),
-    ...CHART_ENTRIES.map((entry) => item(`chart-${entry.kind}`, entry.label, entry.description, 'Charts', '◧', ['chart', 'graph', 'plot', entry.kind, ...entry.keywords], () => ({ type: 'chart', spec: CHART_TEMPLATES[entry.kind]() }))),
+    ...CHART_ENTRIES.map((entry) => item(`chart-${entry.kind}`, entry.label, entry.description, 'Charts', '◧', ['chart', 'graph', 'plot', entry.kind, ...entry.keywords], ({ t = english }) => ({ type: 'chart', spec: localizeChart(CHART_TEMPLATES[entry.kind](), t) }))),
   ];
   return base.map((entry) => {
     const override = labels[entry.id];

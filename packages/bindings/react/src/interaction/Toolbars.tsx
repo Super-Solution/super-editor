@@ -105,10 +105,10 @@ export function UrlPrompt({ interaction: explicit }: { interaction?: Interaction
   const rect = useBlockRect(url?.blockId ?? null);
   const [text, setText] = useState('');
   if (!url || !rect) return null;
-  return <div className="se-popup se-link-editor" data-se-popup role="dialog" aria-label={url.item.input?.label ?? labels.urlDialog} style={{ left: rect.left, top: rect.bottom + 4 }}
+  return <div className="se-popup se-link-editor" data-se-popup role="dialog" aria-label={url.item.input ? interaction.t(url.item.input.label) : labels.urlDialog} style={{ left: rect.left, top: rect.bottom + 4 }}
     onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); interaction.format.closePrompt(); } }}>
     <form onSubmit={(event) => { event.preventDefault(); if (interaction.slash.submitInput(text)) setText(''); }}>
-      <label className="se-field"><span className="se-field-label">{url.item.input?.label ?? labels.urlDialog}</span>
+      <label className="se-field"><span className="se-field-label">{url.item.input ? interaction.t(url.item.input.label) : labels.urlDialog}</span>
         <input autoFocus type="text" inputMode="url" autoComplete="off" spellCheck={false} value={text} placeholder={url.item.input?.placeholder} aria-invalid={url.error ? true : undefined}
           onChange={(event) => setText(event.target.value)} /></label>
       {url.error ? <p className="se-field-error" role="alert">{url.error}</p> : null}

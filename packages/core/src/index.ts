@@ -22,6 +22,7 @@ export { ANNOTATION_LIMITS, annotationActions, annotationActionsFor, createAnnot
 export { FIELD_KINDS, FIELD_LIMITS, type BlankCandidate, type FieldBox, type FieldBoxOptions, type FieldFilter, type FieldInput, type FieldKind, type FieldPlace, type FieldProgress, type FieldRecord, type FieldResult, type FieldSkip, type FieldState, type FieldWrite, type FieldWriteCondition, type ScanOptions } from './fields-types.js';
 export { BLANK_PATTERNS, guessFieldKind, locateFields, placeFields, scanBlanks } from './fields-text.js';
 export { createFieldBox } from './fields.js';
+export { createSidecarSync, type SidecarBox, type SidecarPage, type SidecarRecord, type SidecarStore, type SidecarSync, type SidecarSyncFailure, type SidecarSyncOptions, type SidecarTimers } from './sync.js';
 export { fieldActions, fieldActionsFor } from './fields-actions.js';
 export { SUGGESTION_LIMITS, previewSuggestions, type SuggestionInput, type SuggestionPlacement, type SuggestionPreview, type SuggestionStatus } from './suggestions.js';
 export { FORMAT_EXPORT_BYTES, formatActions, resolveActions, runTransportAction, type ActionTable, type TransportAction } from './transport-actions.js';

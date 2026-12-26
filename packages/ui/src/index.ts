@@ -117,3 +117,4 @@ export * from './interaction/index.js';
 export * from './annotations/index.js';
 export * from './suggestions/index.js';
 export * from './fields/index.js';
+export { zhTW } from './locales/zh-tw.js';
