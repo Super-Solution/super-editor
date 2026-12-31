@@ -148,7 +148,10 @@ test('menus and dialogs of the DOM editor: block menu, selection, drag, link, im
     await until(async () => (await count()) === before + 1, 'the block menu duplicates');
 
     // Several blocks selected with Shift+click, then deleted from their toolbar.
+    // The menu hands the keyboard back to the document a tick after it closes; only then does Esc clear the selection.
+    await until(async () => page.evaluate(() => !!document.activeElement?.closest('[data-se-surface]')), 'the document has the keyboard again');
     await page.keyboard.press('Escape');
+    await until(async () => (await page.locator('#editor [data-se-selecting]').count()) === 0, 'nothing is selected');
     await own('h2').click({ modifiers: ['Shift'] });
     await own('p2').click({ modifiers: ['Shift'] });
     await page.locator('.se-selection-toolbar').waitFor();
