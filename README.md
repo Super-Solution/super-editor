@@ -1,8 +1,35 @@
 # Super Editor
 
-Agent-first research report editor: headless versioned documents and guarded operations, with replaceable presentation layers for plain DOM, React, Vue, Svelte, Solid, React Native and a web component.
+A versioned document editor that people and agents work in together: a headless core where every change is a
+guarded, atomic operation, and replaceable views for plain DOM, React, Vue, Svelte, Solid, React Native and a
+`<super-editor>` web component. Agents drive the same operations over MCP, HTTP or the command line. It was built
+for research reports (macro, stock, ETF, portfolio and arbitrage templates ship with it) and holds any structured
+document.
 
-This is a local vertical slice for macro, stock, ETF, portfolio, and arbitrage **research reports**. It contains fictional examples and no brokerage, order execution, account data, or private application code.
+## Install
+
+```sh
+npm install @supersolutions/super-editor-core                                        # headless: scripts, servers, agents
+npm install @supersolutions/super-editor-react @supersolutions/super-editor-ui       # or -vue, -svelte, -solid, -element
+```
+
+## Quickstart
+
+In React:
+
+```tsx
+import { useMemo } from 'react';
+import { createDocument, createEditor } from '@supersolutions/super-editor-core';
+import { ReportEditor } from '@supersolutions/super-editor-react';
+import '@supersolutions/super-editor-ui/styles.css';
+
+export function Report() {
+  const editor = useMemo(() => createEditor(createDocument({ id: 'weekly', title: 'Weekly research' })), []);
+  return <ReportEditor editor={editor} actor={{ id: 'me', kind: 'human' }} />;
+}
+```
+
+Without a UI, see [minimal headless use](#minimal-headless-use). For an agent, see [llms.txt](llms.txt).
 
 ## Where things live
 
