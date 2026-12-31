@@ -3,7 +3,7 @@
 The reset release line started at stable **0.1.0** on the npm dist-tag **latest**, for the eight packages that existed then (the two format packages, `opc` and `docx`, were added in 0.7.0); **0.15.1** is the release prepared on this branch, on the same channel; the owner publishes it. `@supersolutions/super-editor-chat-plugin` also depends on the Apache-2.0 `@supersolutions/super-protocol` (published from the super-protocol repository): publish that first, then regenerate `package-lock.json` with `npm install --package-lock-only --ignore-scripts` before the release check. Later prereleases (`X.Y.Z-next.N`) use the `next` tag. This does not assert that any npm package has already been published.
 
 The GPL-3.0-or-later packages are `core`, `opc`, `docx`, `ui`,
-`react`, `react-native`, `element`, `chat-plugin` and `cli`.
+`react`, `react-native`, `vue`, `svelte`, `solid`, `element`, `chat-plugin` and `cli`.
 `api` and `mcp` use AGPL-3.0-or-later. The build copies the canonical
 texts from `LICENSES/`, and the release check verifies each tarball.
 
@@ -15,6 +15,9 @@ texts from `LICENSES/`, and the release check verifies each tarball.
 | @supersolutions/super-editor-ui | core | DOM renderers and CSS |
 | @supersolutions/super-editor-react | core, ui; React peer | React components and subscription hook |
 | @supersolutions/super-editor-react-native | core; React and React Native peers | native report reader and guarded editor |
+| @supersolutions/super-editor-vue | core, ui; Vue peer | Vue 3 components |
+| @supersolutions/super-editor-svelte | core, ui; Svelte peer | Svelte 5 components |
+| @supersolutions/super-editor-solid | core, ui; Solid peer | Solid 2 components |
 | @supersolutions/super-editor-element | core, ui | `<super-editor>` web component (view or edit, any framework) |
 | @supersolutions/super-editor-chat-plugin | core, ui, @supersolutions/super-protocol | super-chat plugin: research documents as chat cards |
 | @supersolutions/super-editor-api | core | HTTP adapter, OpenAPI document, typed client |
@@ -24,6 +27,8 @@ texts from `LICENSES/`, and the release check verifies each tarball.
 Core has no DOM, React, network or filesystem imports. `opc` has no dependencies at all and `docx` depends on `core` and `opc` only, so the Word code never reaches a consumer who does not install it. API, MCP and CLI reuse Core's `createReportService`; they do not copy the operation engine or depend on each other. The earlier `@super-editor/*` names were never published and are replaced, not maintained as aliases.
 
 ## Prerequisites still owned by the organization
+
+`-vue`, `-svelte` and `-solid` are new names: npm has to know a package before Trusted Publishing can be set on it, so each needs one placeholder publish first.
 
 Configure Trusted Publishing for each package in the table above. The
 React Native package has its own trusted publisher configuration.
@@ -51,7 +56,7 @@ npm run release:check
 
 `release:check` performs `npm pack --dry-run --json --ignore-scripts` and actual pack for every package, compares file lists, then reads the tarballs without extracting them. It enforces a strict package file allowlist, checks all public export/type/bin targets, preserves the root owner LICENSE exactly, and rejects common credential patterns and user home paths. Pattern scanning is a guard, not proof that arbitrary sensitive data cannot exist; review the allowlisted code and README files as well.
 
-The check installs eleven tarballs into a separate consumer project and
+The check installs fourteen tarballs into a separate consumer project and
 checks ESM imports, Core conflicts, HTTP, MCP, React SSR, emitted Web
 declarations, the CLI binary and the CSS asset. The native example verifies the
 native entry with Metro. Verification needs no token. Artifacts and a checksum
@@ -59,7 +64,7 @@ manifest are written under `artifacts/release/`. CI requires a clean tree.
 
 ## Bumping the version
 
-All eleven packages move together. `scripts/bump-version.mjs` updates the
+All fourteen packages move together. `scripts/bump-version.mjs` updates the
 root version, package manifests, exact workspace dependency versions and
 `publishConfig.tag`:
 
@@ -81,7 +86,7 @@ the exact committed version and its matching channel. A new version requires
 a reviewed commit updating the manifests, exact dependencies, root version,
 publish tag and lockfile.
 
-The workflow verifies the requested commit and publishes the eleven locally
+The workflow verifies the requested commit and publishes the fourteen locally
 verified tarballs in the same job. It verifies the source SHA, manifest
 identity, package order, byte size, SHA256 and SHA512 integrity before
 publication. The order is core, opc, docx, ui, react, react-native, element,

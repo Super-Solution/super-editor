@@ -53,7 +53,8 @@ function unpack(buffer) {
     const size = Number.parseInt(sizeText, 8);
     const type = text(156, 1);
     if (!['', '0'].includes(type) || size > 2 * 1024 * 1024 || offset + 512 + size > data.length) throw new Error(`Unexpected tar entry: ${name}`);
-    if (!/^package\/(?:package\.json|README\.md|LICENSE|dist\/[A-Za-z0-9._/-]+\.(?:js|d\.ts|css))$/.test(name) || name.includes('..') || files.has(name)) throw new Error(`Disallowed tar path: ${name}`);
+    // `.svelte`: Svelte components are published as source.
+    if (!/^package\/(?:package\.json|README\.md|LICENSE|dist\/[A-Za-z0-9._/-]+\.(?:js|d\.ts|css|svelte))$/.test(name) || name.includes('..') || files.has(name)) throw new Error(`Disallowed tar path: ${name}`);
     files.set(name, data.subarray(offset + 512, offset + 512 + size));
     offset += 512 + Math.ceil(size / 512) * 512;
   }
@@ -97,6 +98,8 @@ Object.assign(dependencies, {
   react: nativeDev.react, 'react-dom': nativeDev.react, 'react-native': nativeDev['react-native'],
   '@types/react': '19.2.2', '@types/react-dom': '19.2.2',
 });
+const workspaceDev = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).devDependencies;
+for (const name of ['vue', 'svelte', 'solid-js', '@solidjs/web']) dependencies[name] = workspaceDev[name];
 writeFileSync(resolve(consumer, 'package.json'), `${JSON.stringify({ private: true, type: 'module', dependencies }, null, 2)}\n`);
 execFileSync(process.execPath, [npmCli, 'install', '--prefix', consumer, '--workspaces=false', '--ignore-scripts', '--package-lock=false', '--no-audit', '--no-fund', '--registry', 'https://registry.npmjs.org/'], {
   cwd: consumer, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
@@ -119,6 +122,8 @@ import { createEditorChatPlugin } from '${packageName('chat-plugin')}';
 import { docxExporter } from '${packageName('docx')}';
 import { readZip } from '${packageName('opc')}';
 import { validateChatPlugin } from '@supersolutions/super-protocol';
+import * as vueKit from '${packageName('vue')}';
+import * as solidKit from '${packageName('solid')}';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 const editor=createEditor(createDocument({id:'consumer',title:'Consumer smoke'}));
@@ -133,6 +138,7 @@ const word=await docxExporter.export(service.read()); assert.equal(word.ok,true)
 const openapi=await (await createHttpHandler(service)(new Request('https://example.invalid/openapi.json'))).json(); assert.equal(openapi.openapi,'3.1.0');
 assert.match(renderToString(React.createElement(ReportView,{document:service.read()})),/Human retained/);
 for(const fn of [renderDocument,mountEditor,ReportEditor,useEditor,runCli,defineSuperEditor,createEditorChatPlugin])assert.equal(typeof fn,'function'); assert.deepEqual(validateChatPlugin(createEditorChatPlugin()),[]); assert.match(CLI_HELP,/super-editor/);
+for(const kit of [vueKit,solidKit])for(const name of ['ReportEditor','ReportView','Outline','FindReplace','StatusBar','ProposalReview','Toasts','useEditor'])assert.ok(kit[name],name);
 console.log('Independent ESM, HTTP, MCP, React SSR and guarded edit smoke passed.');\n`);
 console.log(execFileSync(process.execPath, [resolve(consumer, 'smoke.mjs')], { cwd: consumer, encoding: 'utf8' }).trim());
 writeFileSync(resolve(consumer, 'smoke.ts'), `import {createDocument,createEditor,createReportService,type Transaction} from '${packageName('core')}';
@@ -145,6 +151,10 @@ import {defineSuperEditor} from '${packageName('element')}';
 import {createEditorChatPlugin} from '${packageName('chat-plugin')}';
 import {docxExporter,type DocxOptions} from '${packageName('docx')}';
 import {readZip} from '${packageName('opc')}';
+import {ReportEditor as VueEditor,useEditor as useVueEditor} from '${packageName('vue')}';
+import {ReportEditor as SvelteEditor,useEditor as useSvelteEditor} from '${packageName('svelte')}';
+import {ReportEditor as SolidEditor,useEditor as useSolidEditor} from '${packageName('solid')}';
+void [VueEditor,useVueEditor,SvelteEditor,useSvelteEditor,SolidEditor,useSolidEditor];
 const editor=createEditor(createDocument({id:'typed',title:'Typed'})); const service=createReportService(editor);
 const transaction:Transaction={id:'title',actor:{id:'agent',kind:'agent'},baseRevision:0,operations:[{type:'setTitle',title:'Typed consumer'}]};
 service.apply(transaction); createHttpHandler(service); createMcpDispatcher(service); useEditor(editor);

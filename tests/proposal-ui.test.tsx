@@ -55,3 +55,12 @@ test('ProposalReview texts are translatable', async () => {
     assert.ok(all(h.container, 'button').some((button) => button.textContent === 'Aceptar'));
   });
 });
+
+test('Accept applies the proposal even when nobody asks for the result', async () => {
+  await withDom(async (h) => {
+    const editor = everyBlock(), document = editor.getSnapshot();
+    await h.render(<ProposalReview document={document} editor={editor} proposal={{ id: 'quiet', actor: agent, baseRevision: document.revision, operations: [{ type: 'setTitle', title: 'Nuevo' }] }} />);
+    click(h.dom, all(h.container, 'button').find((button) => button.textContent === 'Accept') ?? null);
+    assert.equal(editor.getSnapshot().title, 'Nuevo');
+  });
+});

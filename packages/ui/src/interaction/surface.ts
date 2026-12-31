@@ -102,11 +102,12 @@ export function attachInteraction(root: HTMLElement, interaction: Interaction, o
     if (layoutKey !== lastLayoutKey) { lastLayoutKey = layoutKey; invalidate(); }
     // Keys act on a block selection only while focus is inside the document, so pull focus there when blocks get selected.
     // Deferred: a menu that just closed still holds focus until the framework removes it.
+    // A dialog or popover that is open keeps the focus it took.
     if (state.selection.ids.length && !state.editing && !state.drag && focusTimer === null) {
       focusTimer = setTimeout(() => {
         focusTimer = null;
         const now = interaction.getState();
-        if (!destroyed && now.selection.ids.length && !now.editing && !now.drag && !now.menu && !root.contains(doc.activeElement)) root.focus({ preventScroll: true });
+        if (!destroyed && now.selection.ids.length && !now.editing && !now.drag && !now.menu && !now.help && !now.prompt && !now.chartEditor && !root.contains(doc.activeElement)) root.focus({ preventScroll: true });
       }, 0);
     }
   };

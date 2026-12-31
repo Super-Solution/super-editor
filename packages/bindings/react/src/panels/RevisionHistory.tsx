@@ -3,27 +3,15 @@
 'use client';
 import { useMemo, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { diffDocuments, summarizeRevision } from '@supersolutions/super-editor-core';
+import { diffDocuments } from '@supersolutions/super-editor-core';
 import type { DocumentDiff, ResearchDocument, Revision } from '@supersolutions/super-editor-core';
-import { template } from '@supersolutions/super-editor-ui';
-import type { DiffMarks, PartialLabels } from '@supersolutions/super-editor-ui';
+import { diffMarks, revisionEntries, revisionEntry, template } from '@supersolutions/super-editor-ui';
+import type { PartialLabels, RevisionEntry } from '@supersolutions/super-editor-ui';
 import { useLabels } from '../render/context.js';
 import { absoluteTime, relativeTime, useNow } from './hooks.js';
 
-/** One row of history. The Trading API returns this shape; `revisionEntries` builds it from an editor's own revisions. */
-export type RevisionEntry = { revision: number; at: string; actorKind: 'human' | 'agent' | 'system'; summary: string; actorId?: string };
-
-/** Newest first, with a human sentence per revision from core's `summarizeRevision`. */
-export function revisionEntries(revisions: readonly Revision[]): RevisionEntry[] {
-  return revisions.map((revision) => ({ revision: revision.number, at: revision.at, actorKind: revision.actor.kind, actorId: revision.actor.id, summary: summarizeRevision(revision) })).reverse();
-}
-const isRevision = (value: Revision | RevisionEntry): value is Revision => 'number' in value;
-function toEntry(value: Revision | RevisionEntry): RevisionEntry { return isRevision(value) ? { revision: value.number, at: value.at, actorKind: value.actor.kind, actorId: value.actor.id, summary: summarizeRevision(value) } : value; }
-
-/** Ids to highlight in `ReportView` for a diff, so a compare view shows what an agent changed. */
-export function diffMarks(diff: DocumentDiff | null | undefined): DiffMarks | undefined {
-  return diff ? { added: diff.added, changed: diff.changed, moved: diff.moved } : undefined;
-}
+export type { RevisionEntry };
+export { diffMarks, revisionEntries };
 /** `diffDocuments(previous, current)` memoized; `null` until `previous` is loaded. */
 export function useRevisionDiff(previous: ResearchDocument | null | undefined, current: ResearchDocument): DocumentDiff | null {
   return useMemo(() => previous ? diffDocuments(previous, current) : null, [previous, current]);
@@ -54,7 +42,7 @@ export type RevisionHistoryProps = {
 export function RevisionHistory({ revisions, currentRevision, selected, onSelect, onRestore, onCompare, diff, loading, now: fixedNow, locale, labels: override, className }: RevisionHistoryProps): ReactNode {
   const labels = useLabels(override);
   const ticking = useNow(fixedNow === undefined, 60_000), now = fixedNow ?? ticking;
-  const entries = useMemo(() => revisions.map(toEntry).sort((a, b) => b.revision - a.revision), [revisions]);
+  const entries = useMemo(() => revisions.map(revisionEntry).sort((a, b) => b.revision - a.revision), [revisions]);
   const list = useRef<HTMLUListElement>(null);
   const current = currentRevision ?? entries[0]?.revision;
   const chosen = entries.find((entry) => entry.revision === selected);

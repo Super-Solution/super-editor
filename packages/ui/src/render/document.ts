@@ -7,7 +7,7 @@ import { resolveLabels, template, type Labels } from './labels.js';
 import { renderRoots, VIRTUALIZE_THRESHOLD } from './models.js';
 import type { RenderContext, RenderOptions } from './types.js';
 
-function renderCitations(report: ResearchDocument, document: Document, labels: Labels): HTMLElement | null {
+export function renderCitations(report: ResearchDocument, document: Document, labels: Labels): HTMLElement | null {
   if (!report.citations.length) return null;
   const section = element(document, 'section', undefined, 'super-editor-citations se-sources');
   section.setAttribute('aria-label', labels.document.sources);
@@ -25,9 +25,34 @@ function renderCitations(report: ResearchDocument, document: Document, labels: L
   section.append(list); return section;
 }
 
-function diffMark(block: Block, sets: { added: Set<string>; changed: Set<string>; moved: Set<string> }): string | undefined {
+export function diffMark(block: Block, sets: { added: Set<string>; changed: Set<string>; moved: Set<string> }): string | undefined {
   return sets.added.has(block.id) ? 'added' : sets.changed.has(block.id) ? 'changed' : sets.moved.has(block.id) ? 'moved' : undefined;
 }
+
+// The parts of one rendered block, shared with the interactive editor, which keeps them in place and replaces only what changed.
+export function blockWrapper(block: Block, document: Document): HTMLElement {
+  const wrapper = element(document, block.content.type === 'section' ? 'section' : 'div', undefined, 'super-editor-block se-block');
+  wrapper.id = block.id; wrapper.dataset.blockId = block.id; wrapper.dataset.blockType = block.content.type;
+  return wrapper;
+}
+export function blockContent(block: Block, context: RenderContext): HTMLElement {
+  const { document, options, labels } = context;
+  try { return options.blockRenderers?.[block.content.type]?.(block, context) ?? renderDefaultBlock(block, context); } catch (error) {
+    options.onRenderError?.(error, block);
+    const content = element(document, 'div', undefined, 'se-block-error'); content.setAttribute('role', 'alert');
+    content.append(element(document, 'strong', labels.blocks.renderError));
+    return content;
+  }
+}
+export const labelsSection = (block: Block, content: HTMLElement): boolean => block.content.type === 'section'
+  && (content.id === `${block.id}-title` || Array.from(content.querySelectorAll('[id]')).some((node) => node.id === `${block.id}-title`));
+export function blockSources(block: Block, report: ResearchDocument, document: Document, labels: Labels): HTMLElement | null {
+  if (!block.citationIds.length) return null;
+  const references = element(document, 'small', undefined, 'super-editor-block-sources');
+  references.textContent = template(labels.document.blockSources, { list: block.citationIds.map((id) => report.citations.find((citation) => citation.id === id)?.title ?? id).join('; ') });
+  return references;
+}
+export const childSlot = (content: HTMLElement): HTMLElement | null => content.matches?.('[data-se-children]') ? content : content.querySelector<HTMLElement>('[data-se-children]');
 
 /** Applies the document-level attributes the stylesheet and print rules key off. */
 export function applyDocumentAttributes(node: HTMLElement, report: ResearchDocument, options: Pick<RenderOptions, 'theme' | 'density'>): void {
@@ -61,25 +86,16 @@ export function renderDocument(report: ResearchDocument, options: RenderOptions 
   const appendBlock = (block: Block, parent: HTMLElement): void => {
     if (visited.has(block.id)) return;
     visited.add(block.id);
-    const wrapper = element(document, block.content.type === 'section' ? 'section' : 'div', undefined, 'super-editor-block se-block');
-    wrapper.id = block.id; wrapper.dataset.blockId = block.id; wrapper.dataset.blockType = block.content.type;
+    const wrapper = blockWrapper(block, document);
     const mark = diffMark(block, sets); if (mark) wrapper.dataset.diff = mark;
-    let content: HTMLElement;
-    try { content = options.blockRenderers?.[block.content.type]?.(block, context) ?? renderDefaultBlock(block, context); } catch (error) {
-      options.onRenderError?.(error, block);
-      content = element(document, 'div', undefined, 'se-block-error'); content.setAttribute('role', 'alert');
-      content.append(element(document, 'strong', labels.blocks.renderError));
-    }
+    const content = blockContent(block, context);
     wrapper.append(content);
-    if (block.content.type === 'section' && (content.id === `${block.id}-title` || Array.from(content.querySelectorAll('[id]')).some((node) => node.id === `${block.id}-title`))) wrapper.setAttribute('aria-labelledby', `${block.id}-title`);
-    if (block.citationIds.length) {
-      const references = element(document, 'small', undefined, 'super-editor-block-sources');
-      references.textContent = template(labels.document.blockSources, { list: block.citationIds.map((id) => report.citations.find((citation) => citation.id === id)?.title ?? id).join('; ') });
-      wrapper.append(references);
-    }
+    if (labelsSection(block, content)) wrapper.setAttribute('aria-labelledby', `${block.id}-title`);
+    const sources = blockSources(block, report, document, labels);
+    if (sources) wrapper.append(sources);
     // Containers (sections, toggles) render their children into the slot their renderer provides.
-    const slot = content.matches?.('[data-se-children]') ? content : content.querySelector<HTMLElement>('[data-se-children]');
-    (children.get(block.id) ?? []).forEach((child) => appendBlock(child, slot ?? wrapper));
+    const slot = childSlot(content) ?? wrapper;
+    (children.get(block.id) ?? []).forEach((child) => appendBlock(child, slot));
     parent.append(wrapper);
   };
   roots.forEach((block) => appendBlock(block, article));

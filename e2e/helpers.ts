@@ -32,6 +32,11 @@ export type Demo = { url: string; close(): Promise<void> };
 export async function serveDemo(): Promise<Demo> {
   const out = mkdtempSync(join(tmpdir(), 'super-editor-demo-'));
   await build({ root, logLevel: 'silent', build: { outDir: out, emptyOutDir: true } });
+  return serveDirectory(out);
+}
+
+/** Serves a built folder on a free local port; closing it removes the folder. */
+export async function serveDirectory(out: string): Promise<Demo> {
   const server: Server = createServer((request, response) => {
     const path = normalize(decodeURIComponent((request.url ?? '/').split('?')[0]!)).replace(/^(\.\.[/\\])+/, '');
     let file = join(out, path);
