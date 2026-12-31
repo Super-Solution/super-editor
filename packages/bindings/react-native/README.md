@@ -33,4 +33,7 @@ controls restore document text.
 The app can use the Core or server export APIs for files. See the
 [Expo example](../../../examples/react-native) for a packed native consumer.
 
+Pass `onRefresh` to enable native pull to refresh. Set `refreshing` while
+the host fetches a newer revision. The existing document remains readable.
+
 GPL-3.0-or-later. See [LICENSE](LICENSE).

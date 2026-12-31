@@ -94,6 +94,10 @@ export type ReportViewProps = {
   showHeader?: boolean;
   showSources?: boolean;
   loading?: boolean;
+  /** Keep the document visible while the host loads a newer revision. */
+  refreshing?: boolean;
+  /** Enable the platform's pull-to-refresh gesture. The host controls refreshing. */
+  onRefresh?: () => void;
   annotations?: NativeAnnotationsConfig;
   suggestions?: NativeSuggestionsConfig;
   fields?: NativeFieldsConfig;
