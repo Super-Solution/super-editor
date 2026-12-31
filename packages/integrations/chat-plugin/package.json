@@ -4,6 +4,9 @@
   "description": "super-chat plugin: shows and edits research documents as chat cards",
   "license": "GPL-3.0-or-later",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "sideEffects": false,
   "repository": {
     "type": "git",

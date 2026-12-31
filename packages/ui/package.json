@@ -4,6 +4,9 @@
   "description": "Composable DOM research report renderer",
   "license": "GPL-3.0-or-later",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "sideEffects": [
     "**/*.css"
   ],

@@ -33,4 +33,4 @@ controls restore document text.
 The app can use the Core or server export APIs for files. See the
 [Expo example](../../../examples/react-native) for a packed native consumer.
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+GPL-3.0-or-later. See [LICENSE](https://github.com/Super-Solution/super-editor/blob/main/LICENSE).

@@ -4,6 +4,9 @@
   "description": "Native React report reader and guarded editor for Super Editor.",
   "license": "GPL-3.0-or-later",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "author": "SUPER SOLUTION LABS INC",
   "sideEffects": false,
   "main": "./dist/index.js",
