@@ -2,20 +2,20 @@
 // Copyright 2026 SUPER SOLUTION LABS INC
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-export const packageOrder = ['core', 'opc', 'docx', 'ui', 'react', 'react-native', 'element', 'chat-plugin', 'api', 'mcp', 'cli'];
+export const packageOrder = ['core', 'opc', 'docx', 'ui', 'react', 'react-native', 'vue', 'svelte', 'solid', 'element', 'chat-plugin', 'api', 'mcp', 'cli'];
 /** Where each package lives, relative to the repo root. Folders group by role: bindings/<framework>, integrations/<host>, formats/<format>, backends/<language>. */
 export const packageDirs = {
-  core: 'packages/core', opc: 'packages/formats/opc', docx: 'packages/formats/docx', ui: 'packages/ui', react: 'packages/bindings/react', element: 'packages/bindings/element',
+  core: 'packages/core', opc: 'packages/formats/opc', docx: 'packages/formats/docx', ui: 'packages/ui', react: 'packages/bindings/react', vue: 'packages/bindings/vue', svelte: 'packages/bindings/svelte', solid: 'packages/bindings/solid', element: 'packages/bindings/element',
   'react-native': 'packages/bindings/react-native', 'chat-plugin': 'packages/integrations/chat-plugin',
   api: 'backends/typescript/api', mcp: 'backends/typescript/mcp', cli: 'packages/cli'
 };
 /** Internal dependencies of each package, by short name, in the order package.json lists them. Everything not listed depends on core only. The graph must stay acyclic and point down. */
-export const internalDependencies = { core: [], opc: [], docx: ['core', 'opc'], react: ['core', 'ui'], element: ['core', 'ui'], 'chat-plugin': ['core', 'ui'] };
+export const internalDependencies = { core: [], opc: [], docx: ['core', 'opc'], react: ['core', 'ui'], vue: ['core', 'ui'], svelte: ['core', 'ui'], solid: ['core', 'ui'], element: ['core', 'ui'], 'chat-plugin': ['core', 'ui'] };
 /** Dependencies on packages that live outside this workspace (Apache-2.0 protocol layer; publish it first). */
 export const externalDependencies = { 'chat-plugin': { '@supersolutions/super-protocol': '0.6.0' } };
 export const registry = 'https://registry.npmjs.org/';
 /** Network-facing server packages are AGPL; libraries, the CLI and the UI are GPL. Texts live in LICENSES/. */
-export const packageLicenses = { core: 'GPL-3.0-or-later', opc: 'GPL-3.0-or-later', docx: 'GPL-3.0-or-later', ui: 'GPL-3.0-or-later', react: 'GPL-3.0-or-later', 'react-native': 'GPL-3.0-or-later', element: 'GPL-3.0-or-later', 'chat-plugin': 'GPL-3.0-or-later', cli: 'GPL-3.0-or-later', api: 'AGPL-3.0-or-later', mcp: 'AGPL-3.0-or-later' };
+export const packageLicenses = { core: 'GPL-3.0-or-later', opc: 'GPL-3.0-or-later', docx: 'GPL-3.0-or-later', ui: 'GPL-3.0-or-later', react: 'GPL-3.0-or-later', vue: 'GPL-3.0-or-later', svelte: 'GPL-3.0-or-later', solid: 'GPL-3.0-or-later', 'react-native': 'GPL-3.0-or-later', element: 'GPL-3.0-or-later', 'chat-plugin': 'GPL-3.0-or-later', cli: 'GPL-3.0-or-later', api: 'AGPL-3.0-or-later', mcp: 'AGPL-3.0-or-later' };
 export const licenseFile = name => `LICENSES/${packageLicenses[name]}.txt`;
 export const packageName = name => `@supersolutions/super-editor-${name}`;
 export function channelFor(version) {

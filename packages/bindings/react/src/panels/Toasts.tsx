@@ -4,25 +4,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ApplyResult } from '@supersolutions/super-editor-core';
-import type { Labels, PartialLabels } from '@supersolutions/super-editor-ui';
-import { defaultLabels } from '@supersolutions/super-editor-ui';
+import { toastFromApplyResult } from '@supersolutions/super-editor-ui';
+import type { Labels, PartialLabels, Toast, ToastAction, ToastInput, ToastTone } from '@supersolutions/super-editor-ui';
 import { LabelsContext, useLabels } from '../render/context.js';
 import { OverlayPortal, usePortalSetting } from '../portal.js';
 import type { PortalContainer } from '../portal.js';
 
-export type ToastTone = 'success' | 'error' | 'info' | 'warning' | 'conflict';
-export type ToastAction = { label: string; onClick: () => void };
-export type ToastInput = {
-  tone?: ToastTone;
-  title?: string;
-  message: string;
-  /** Milliseconds before it dismisses itself. Errors and conflicts stay until dismissed unless you set this. */
-  duration?: number;
-  action?: ToastAction;
-  /** A stable key: a toast with the same key replaces the previous one instead of stacking. */
-  key?: string;
-};
-export type Toast = ToastInput & { id: string; tone: ToastTone };
+export type { Toast, ToastAction, ToastInput, ToastTone };
 export type ToastApi = {
   toasts: readonly Toast[];
   show(toast: ToastInput): string;
@@ -39,15 +27,7 @@ export type ToastApi = {
 };
 const ToastContext = createContext<ToastApi | null>(null);
 
-/** The toast a failed apply result should produce, or null when it succeeded. Pure, so hosts can reuse it. */
-export function toastFromApplyResult(result: ApplyResult, labels: Labels = defaultLabels, options: { onReload?: (() => void) | undefined } = {}): ToastInput | null {
-  if (result.ok) return null;
-  const conflict = result.issues.find((issue) => issue.code === 'conflict');
-  if (conflict) return { tone: 'conflict', key: 'conflict', title: labels.toasts.conflictTitle, message: labels.toasts.conflictBody, ...(options.onReload ? { action: { label: labels.toasts.reload, onClick: options.onReload } } : {}) };
-  const first = result.issues[0];
-  const message = first ? `${first.message}${first.hint ? ` ${first.hint}` : ''}` : labels.toasts.error;
-  return { tone: 'error', title: labels.toasts.error, message };
-}
+export { toastFromApplyResult };
 
 let counter = 0;
 export type ToastProviderProps = {

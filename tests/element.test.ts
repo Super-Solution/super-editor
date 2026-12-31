@@ -22,6 +22,9 @@ function page() {
   return { window, el, close: () => window.close() };
 }
 
+/** Read through a function, so an earlier assertion does not narrow the property. */
+const interactionOf = (element: SuperEditorElement) => element.interactive!.interaction;
+
 test('defineSuperEditor registers once and returns the same class', () => {
   const { window, close } = page();
   const again = defineSuperEditor({ registry: window.customElements, base: window.HTMLElement as unknown as typeof HTMLElement });
@@ -49,9 +52,10 @@ test('edit mode shows controls and a change reaches the host as an event; view m
   const changes: number[] = [];
   el.addEventListener('change', (e) => changes.push((e as CustomEvent<{ revision: number }>).detail.revision));
   el.load(report('First'));
+  el.setAttribute('editor', 'basic');
   el.mode = 'edit';
   const add = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Add block');
-  assert.ok(add, 'edit mode renders the default controls');
+  assert.ok(add, 'the basic editor renders the default controls');
   (add as HTMLButtonElement).click();
   assert.deepEqual(changes, [2]);
   assert.equal(el.document?.revision, 2);
@@ -94,6 +98,7 @@ test('src loads a document, readonly forces view, and locale, time-zone, density
   try {
     const el = window.document.createElement('super-editor') as unknown as SuperEditorElement;
     el.setAttribute('mode', 'edit');
+    el.setAttribute('editor', 'basic');
     el.setAttribute('density', 'compact');
     el.setAttribute('locale', 'en-US');
     el.setAttribute('time-zone', 'UTC');
@@ -121,31 +126,41 @@ test('src loads a document, readonly forces view, and locale, time-zone, density
   } finally { globalThis.fetch = original; close(); }
 });
 
-test('mode="edit" says it is the basic editor: a data-editor attribute, and one console warning per page unless silenced', () => {
-  const { el, close } = page();
-  el.load(report('Basic'));
+test('mode="edit" is the interactive editor, editor="basic" the classic one, and data-editor says which', () => {
+  const { window, el, close } = page();
+  el.load(report('Editors'));
   assert.equal(el.getAttribute('data-editor'), null, 'view mode has no editor attribute');
+  assert.equal(el.interactive, null);
   el.mode = 'edit';
+  assert.equal(el.getAttribute('data-editor'), 'interactive');
+  assert.ok(el.querySelector('.se-editor .se-surface'), 'the editing surface is there');
+  assert.ok(interactionOf(el));
+
+  // A changed setting is applied in place: the same editor stays, so typing and focus survive.
+  const surface = el.querySelector('.se-surface');
+  el.setAttribute('theme', 'dark');
+  assert.equal(el.querySelector('.se-surface'), surface);
+  assert.equal(el.querySelector('.se-editor')?.getAttribute('data-se-theme'), 'dark');
+  el.removeAttribute('theme');
+  assert.equal(el.querySelector('.se-editor')?.getAttribute('data-se-theme'), null);
+
+  const changes: number[] = [];
+  el.addEventListener('change', (event) => { if (event.target === (el as unknown)) changes.push(event.detail.revision); });
+  interactionOf(el).commands.setFormat({ font: 'serif' });
+  assert.deepEqual(changes, [2]);
+
+  el.setAttribute('editor', 'basic');
   assert.equal(el.getAttribute('data-editor'), 'basic');
+  assert.equal(el.interactive, null);
+  assert.equal(el.querySelector('.se-surface'), null);
+  el.removeAttribute('editor');
+  assert.equal(el.getAttribute('data-editor'), 'interactive');
+  el.remove();
+  assert.equal(el.childElementCount, 0);
+  window.document.body.append(el);
   el.mode = 'view';
   assert.equal(el.getAttribute('data-editor'), null, 'leaving edit mode removes it');
   close();
-
-  const warnings: string[] = [];
-  const original = console.warn;
-  console.warn = (...args: unknown[]) => { warnings.push(args.join(' ')); };
-  try {
-    const dom = new JSDOM('<!doctype html><body></body>', { pretendToBeVisual: true });
-    defineSuperEditor({ tag: 'loud-editor', registry: dom.window.customElements, base: dom.window.HTMLElement as unknown as typeof HTMLElement });
-    for (let index = 0; index < 2; index += 1) {
-      const loud = dom.window.document.createElement('loud-editor') as unknown as SuperEditorElement;
-      dom.window.document.body.append(loud);
-      loud.load(report('Loud')); loud.mode = 'edit'; loud.mode = 'view'; loud.mode = 'edit';
-    }
-    assert.equal(warnings.length, 1, 'once per page, however many elements and renders');
-    assert.match(warnings[0]!, /basic editor/); assert.match(warnings[0]!, /ReportEditor/); assert.match(warnings[0]!, /warn: false/);
-    dom.window.close();
-  } finally { console.warn = original; }
 });
 
 test('hosts get typed events and a typed tag without casts', () => {

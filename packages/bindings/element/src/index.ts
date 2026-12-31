@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 SUPER SOLUTION LABS INC
 import { createEditor, validateDocument, type Actor, type Editor, type ResearchDocument } from '@supersolutions/super-editor-core';
-import { mountEditor, releaseCards, renderDocument, type CardMount, type Density, type PartialLabels, type ThemeName } from '@supersolutions/super-editor-ui';
+import { mountEditor, mountReportEditor, releaseCards, renderDocument, type CardMount, type Density, type PartialLabels, type ReportEditorHandle, type ReportEditorOptions, type ThemeName } from '@supersolutions/super-editor-ui';
 
 export type SuperEditorMode = 'view' | 'edit';
-/** Which editor the element has mounted: `basic` (the classic textarea-per-block editor, `mode="edit"`) or none (`mode="view"`, no `data-editor` attribute). */
-export type SuperEditorKind = 'basic';
+/** Which editor the element has mounted in `mode="edit"`: `interactive` (the default) or `basic` (`editor="basic"`, a textarea per block). In view mode there is no `data-editor` attribute. */
+export type SuperEditorKind = 'interactive' | 'basic';
 export type SuperEditorChangeDetail = { revision: number; document: ResearchDocument };
 export type SuperEditorErrorDetail = { message: string };
 
@@ -29,6 +29,13 @@ export interface SuperEditorElement extends HTMLElement {
   /** Fetches `src` again (or a new address set on the attribute) and loads the answer. Resolves to whether a document was loaded. */
   reload(): Promise<boolean>;
   mode: SuperEditorMode;
+  /** The interactive editor's handle (`interaction`: selection, commands, shortcuts) while it is mounted, else null. */
+  readonly interactive: ReportEditorHandle | null;
+  /**
+   * Any other option of the interactive editor (`interactionLabels`, `uploadImage`, `onConflict`, `annotations`, ...), set as a
+   * property. Options read once by the editor (`uploadImage`, `shortcuts`, `slashItems`, ...) apply the next time it is mounted.
+   */
+  options: Omit<ReportEditorOptions, 'document'> | undefined;
   /** UI strings (any subset); set as a property. Re-renders. */
   labels: PartialLabels | undefined;
 }
@@ -40,7 +47,6 @@ declare global {
   }
 }
 
-let warnedBasic = false;
 const MODES: readonly string[] = ['view', 'edit'];
 const THEMES: readonly string[] = ['light', 'dark', 'auto', 'host'];
 const DENSITIES: readonly string[] = ['compact', 'comfortable', 'spacious'];
@@ -51,17 +57,17 @@ const DENSITIES: readonly string[] = ['compact', 'comfortable', 'spacious'];
  * `@supersolutions/super-editor-ui/styles.css` once on the page, and the host's
  * CSS tokens (`--se-*`) style the document.
  *
- * Attributes: `mode="view|edit"` (default view), `readonly` (forces view), `theme="light|dark|auto|host"`, `density="compact|comfortable|spacious"`,
+ * Attributes: `mode="view|edit"` (default view), `editor="basic"` (edit mode with the classic textarea-per-block editor instead of
+ * the interactive one), `readonly` (forces view), `theme="light|dark|auto|host"`, `density="compact|comfortable|spacious"`,
  * `locale` and `time-zone` (dates and times), `actor` (id recorded on edits, default `element-user`), `src` (a URL whose JSON body is the
- * document; fetched when it is set and on `reload()`), `credentials="include|same-origin|omit"` for that fetch. Property: `labels`.
+ * document; fetched when it is set and on `reload()`), `credentials="include|same-origin|omit"` for that fetch.
+ * Properties: `labels`, `cardMounts`, `options`.
  * Events: `change` (detail: SuperEditorChangeDetail), `error` (detail: SuperEditorErrorDetail), `load` (a `src` document arrived).
  *
- * **`mode="edit"` is the basic editor, not the interactive one.** It mounts the classic editor from `super-editor-ui` (`mountEditor`): a
- * toolbar, an "Edit" button per text block and a plain-text textarea. It has no `/` menu, block selection or menu, drag handles,
- * keyboard navigation between blocks, rich paste or inline formatting, and it is not part of the accessibility test suite. The
- * interactive editor is `ReportEditor` in `super-editor-react`; there is no vanilla DOM version of it yet. The element says so: it sets
- * `data-editor="basic"` while in edit mode (style or test on it), and logs one `console.warn` per page the first time it mounts the
- * basic editor, unless you pass `warn: false` here.
+ * `mode="edit"` is the interactive editor (`mountReportEditor`): in-place editing, the "/" menu, drag handles, block selection,
+ * shortcuts, formatting toolbar and history. It sets `data-editor` to the editor in use.
+ *
+ * `warn` is accepted and ignored: nothing is logged any more.
  */
 export function defineSuperEditor(options: { tag?: string; registry?: CustomElementRegistry; base?: typeof HTMLElement; warn?: boolean } = {}): CustomElementConstructor {
   const tag = options.tag ?? 'super-editor';
@@ -70,10 +76,9 @@ export function defineSuperEditor(options: { tag?: string; registry?: CustomElem
   if (!registry || !Base) throw new TypeError('defineSuperEditor needs a DOM with custom elements.');
   const existing = registry.get(tag);
   if (existing) return existing;
-  const warn = options.warn !== false;
 
   class Element extends Base implements SuperEditorElement {
-    static observedAttributes = ['mode', 'theme', 'readonly', 'density', 'locale', 'time-zone', 'actor', 'src'];
+    static observedAttributes = ['mode', 'editor', 'theme', 'readonly', 'density', 'locale', 'time-zone', 'actor', 'src'];
     #labels: PartialLabels | undefined;
     #cardMounts: Readonly<Record<string, CardMount>> | undefined;
     #controller: AbortController | null = null;
@@ -81,9 +86,14 @@ export function defineSuperEditor(options: { tag?: string; registry?: CustomElem
     #unsubscribe: (() => void) | null = null;
     #mounted: { destroy(): void } | null = null;
     #connected = false;
+    #options: Omit<ReportEditorOptions, 'document'> | undefined;
+    #interactive: { handle: ReportEditorHandle; editor: Editor; actor: string; keys: string[] } | null = null;
 
     get editor(): Editor | null { return this.#editor; }
     get document(): ResearchDocument | null { return this.#editor ? this.#editor.getSnapshot() : null; }
+    get interactive(): ReportEditorHandle | null { return this.#interactive?.handle ?? null; }
+    get options(): Omit<ReportEditorOptions, 'document'> | undefined { return this.#options; }
+    set options(value: Omit<ReportEditorOptions, 'document'> | undefined) { this.#options = value; this.#render(); }
 
     get mode(): SuperEditorMode { const m = this.getAttribute('mode'); return m === 'edit' && !this.hasAttribute('readonly') ? 'edit' : 'view'; }
     get labels(): PartialLabels | undefined { return this.#labels; }
@@ -148,35 +158,49 @@ export function defineSuperEditor(options: { tag?: string; registry?: CustomElem
     #teardown(): void {
       this.#mounted?.destroy();
       this.#mounted = null;
+      this.#interactive = null;
       releaseCards(this);
       this.replaceChildren();
     }
 
     #render(): void {
       if (!this.#connected) return;
-      this.#teardown();
       const editor = this.#editor;
-      if (!editor) return;
       const themeAttr = this.getAttribute('theme');
       const theme = themeAttr && THEMES.includes(themeAttr) ? (themeAttr as ThemeName) : undefined;
-      const doc = this.ownerDocument;
       const densityAttr = this.getAttribute('density'), locale = this.getAttribute('locale'), timeZone = this.getAttribute('time-zone');
       const common = {
-        document: doc, ...(theme ? { theme } : {}), ...(densityAttr && DENSITIES.includes(densityAttr) ? { density: densityAttr as Density } : {}),
+        ...(theme ? { theme } : {}), ...(densityAttr && DENSITIES.includes(densityAttr) ? { density: densityAttr as Density } : {}),
         ...(locale ? { locale } : {}), ...(timeZone ? { timeZone } : {}), ...(this.#labels ? { labels: this.#labels } : {}),
         ...(this.#cardMounts ? { cardMounts: this.#cardMounts } : {}),
       };
-      if (this.mode === 'edit') {
-        this.setAttribute('data-editor', 'basic' satisfies SuperEditorKind);
-        if (warn && !warnedBasic) {
-          warnedBasic = true;
-          globalThis.console?.warn?.('<super-editor mode="edit"> mounts the basic editor (a textarea per block: no "/" menu, block selection, keyboard navigation between blocks or rich paste). For the interactive editor use ReportEditor from @supersolutions/super-editor-react. Pass { warn: false } to defineSuperEditor() to silence this message.');
-        }
-        const actor: Actor = { id: this.getAttribute('actor') || 'element-user', kind: 'human' };
-        this.#mounted = mountEditor(this, editor, { actor, ...common });
-      } else {
+      const kind: SuperEditorKind | null = this.mode !== 'edit' ? null : this.getAttribute('editor') === 'basic' ? 'basic' : 'interactive';
+      const actor = this.getAttribute('actor') || 'element-user';
+      const next = { ...this.#options, ...common };
+      const live = this.#interactive;
+      // The interactive editor stays on the page when a setting changes, so typing, focus and selection survive.
+      if (editor && live && kind === 'interactive' && live.editor === editor && live.actor === actor) {
+        const cleared = Object.fromEntries(live.keys.filter((key) => !(key in next)).map((key) => [key, undefined]));
+        live.keys = Object.keys(next);
+        live.handle.update({ ...cleared, ...next } as ReportEditorOptions);
+        return;
+      }
+      this.#teardown();
+      if (!editor) return;
+      const doc = this.ownerDocument;
+      if (!kind) {
         this.removeAttribute('data-editor');
-        this.append(renderDocument(editor.getSnapshot(), common));
+        this.append(renderDocument(editor.getSnapshot(), { document: doc, ...common }));
+        return;
+      }
+      this.setAttribute('data-editor', kind);
+      if (kind === 'basic') {
+        const human: Actor = { id: actor, kind: 'human' };
+        this.#mounted = mountEditor(this, editor, { actor: human, document: doc, ...common });
+      } else {
+        const handle = mountReportEditor(this, editor, { actor: { id: actor }, ...next, document: doc });
+        this.#mounted = handle;
+        this.#interactive = { handle, editor, actor, keys: Object.keys(next) };
       }
     }
   }

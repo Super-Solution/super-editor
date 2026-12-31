@@ -1,6 +1,6 @@
 # Super Editor
 
-Agent-first research report editor: headless versioned documents and guarded operations, with replaceable DOM and React presentation layers.
+Agent-first research report editor: headless versioned documents and guarded operations, with replaceable presentation layers for plain DOM, React, Vue, Svelte, Solid, React Native and a web component.
 
 This is a local vertical slice for macro, stock, ETF, portfolio, and arbitrage **research reports**. It contains fictional examples and no brokerage, order execution, account data, or private application code.
 
@@ -11,7 +11,7 @@ Folders group packages by role, so another UI framework or language is one more 
 ```
 packages/core, ui, cli      headless model, DOM renderer, command line
 packages/formats/           export and import formats: opc (zip/OOXML package), docx (Word export and import)
-packages/bindings/          one folder per UI framework: react, react-native, element (web component)
+packages/bindings/          one folder per UI framework: react, react-native, vue, svelte, solid, element (web component)
 packages/integrations/      chat-plugin (super-chat)
 backends/typescript/        api, mcp (AGPL servers)
 backends/go, backends/python  the full core, read side and HTTP server in Go and Python, tested against conformance/
@@ -25,7 +25,7 @@ Super Editor is **dual-licensed** by SUPER SOLUTION LABS INC:
 
 | Package | License |
 | --- | --- |
-| `@supersolutions/super-editor-core`, `-opc`, `-docx`, `-ui`, `-react`, `-cli`, and everything else in this repository | [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt) |
+| `@supersolutions/super-editor-core`, `-opc`, `-docx`, `-ui`, `-react`, `-vue`, `-svelte`, `-solid`, `-cli`, and everything else in this repository | [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt) |
 | `@supersolutions/super-editor-api`, `@supersolutions/super-editor-mcp`, the Go `server` package and `cmd/super-editor-server`, the Python `super_editor.server` package (server components) | [AGPL-3.0-or-later](LICENSES/AGPL-3.0-or-later.txt) |
 
 You may use, modify and redistribute these packages under those terms, which include sharing your own source code when you distribute a combined work (and, for the AGPL packages, when users interact with a modified version over a network). If you want to use Super Editor in a closed-source product, or otherwise cannot comply with the GPL/AGPL, buy a **commercial license** from SUPER SOLUTION LABS INC: [contact@supersolution.io](mailto:contact@supersolution.io).
@@ -57,16 +57,19 @@ Open the localhost URL printed by Vite. The React demo is a small workspace buil
 | `@supersolutions/super-editor-core` | JSON schema v1, runtime validation, immutable snapshots, atomic typed operations, revisions and session history |
 | `@supersolutions/super-editor-opc` | ZIP and Open Packaging Conventions reader and writer (no dependencies); the container for Word, Excel and PowerPoint files |
 | `@supersolutions/super-editor-docx` | Word (`.docx`) exporter and importer that report everything they cannot carry; works in the browser and Node |
-| `@supersolutions/super-editor-ui` | DOM rendering and controls, block/chart renderer registry, CSS tokens, safe embed policy |
+| `@supersolutions/super-editor-ui` | The DOM layer without a framework: interactive editor, live view, panels, block/chart renderer registry, CSS tokens, safe embed policy |
 | `@supersolutions/super-editor-react` | React subscription hook and composable report view/editor |
 | `@supersolutions/super-editor-react-native` | Native report reader and guarded report editor for iOS and Android |
+| `@supersolutions/super-editor-vue` | Vue 3 components: editor, view and panels, without React |
+| `@supersolutions/super-editor-svelte` | Svelte 5 components: editor, view and panels, without React |
+| `@supersolutions/super-editor-solid` | Solid 2 components: editor, view and panels, without React |
 | `@supersolutions/super-editor-element` | `<super-editor>` web component: view or edit a document in any framework |
 | `@supersolutions/super-editor-chat-plugin` | super-chat plugin (Apache `super-protocol` contract) that shows documents as chat cards |
 | `@supersolutions/super-editor-api` | HTTP Request/Response adapter over Core's shared report service |
 | `@supersolutions/super-editor-mcp` | MCP JSON-RPC tool dispatcher over the same Core service |
 | `@supersolutions/super-editor-cli` | Local JSON files, lock and atomic replacement through Core |
 
-Core imports no DOM, React, HTTP, or filesystem APIs. UI, React and React Native submit the same validated transactions as API, MCP and CLI. Build emits ESM and declarations into each package's `dist/`; public exports use built files, with TypeScript source paths only in the workspace compiler. `npm run release:check` packs and inspects all eleven artifacts and tests them in a separate consumer installation. No credentials are needed for this verification.
+Core imports no DOM, React, HTTP, or filesystem APIs. UI, React and React Native submit the same validated transactions as API, MCP and CLI. Build emits ESM and declarations into each package's `dist/`; public exports use built files, with TypeScript source paths only in the workspace compiler. `npm run release:check` packs and inspects all fourteen artifacts and tests them in a separate consumer installation. No credentials are needed for this verification.
 
 See [formats (export, import, loss reports, Word)](docs/FORMATS.md), [API contract](docs/API-CONTRACT.md), [architecture](docs/ARCHITECTURE.md), [persistence (database-backed documents)](docs/PERSISTENCE.md), [annotations (comments pinned on a document)](docs/ANNOTATIONS.md), [suggested changes (tracked changes with accept and reject)](docs/SUGGESTIONS.md), [fields (blanks to fill in, linked)](docs/FIELDS.md), [integration (Next.js, theming, i18n, pasting, proposal review, web component)](docs/INTEGRATION.md), [accessibility (what is checked and what is not)](docs/ACCESSIBILITY.md), [security and host responsibilities](docs/SECURITY.md), and [provider verification](docs/PROVIDER-VERIFICATION.md), and [open decisions](docs/OPEN-DECISIONS.md) (what the owner has yet to decide). A working report fixture is in [examples/report.ts](examples/report.ts); [examples/headless.ts](examples/headless.ts) demonstrates a rejected stale agent edit.
 

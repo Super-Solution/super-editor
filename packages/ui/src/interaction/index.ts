@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 SUPER SOLUTION LABS INC
 /** Headless interaction layer: selection, drag and drop, slash menu, shortcuts, input rules, clipboard and in-place editing. */
+export { defaultInteractionLabels, mergeInteractionLabels, type InteractionLabels } from './labels.js';
 export { createInteraction, compatibleChartKinds } from './interaction.js';
 export { counted, translator, type InteractionMessages, type MessageParams, type Translate } from './messages.js';
 export type { DataTransferLike, EditableHandle, Interaction, InteractionOptions, MenuAction, ShortcutContext, UploadedImage } from './interaction.js';

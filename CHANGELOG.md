@@ -1,6 +1,24 @@
 # Changelog
 
-All notable changes to the eleven `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
+All notable changes to the fourteen `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
+
+## Unreleased
+
+### Added
+
+- **Vue, Svelte and Solid packages** (`-vue`, `-svelte`, `-solid`): `ReportEditor`, `ReportView`, the panels and `useEditor`, without React.
+- **The interactive editor without a framework** (`-ui`): `mountReportEditor`, `mountReportView` and `mount…` panels (outline, find and replace, status bar, save indicator, history, proposal review, document header, toasts, empty states, citation), plus `…Component` adapters for framework wrappers. Very long documents are not virtualized here.
+- `renderBlockActions` on the DOM view.
+
+### Changed
+
+- **`<super-editor mode="edit">` is now the interactive editor.** `editor="basic"` keeps the previous textarea editor. A changed setting is applied in place. New properties `options` and `interactive`. The one-time console warning is gone (`warn` is accepted and ignored).
+- `zhTW`, the interaction labels and the panel helpers now live in `-ui`; `-react` re-exports them under the same names.
+
+### Fixed
+
+- The shortcut dialog, link and address popovers and the chart editor keep their focus (so `Esc` works) when blocks are selected, in React too.
+- `ProposalReview` (React): Accept did not apply the proposal when no `onResult` was given.
 
 ## 0.15.1
 

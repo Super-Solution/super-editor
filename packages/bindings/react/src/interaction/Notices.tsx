@@ -6,8 +6,8 @@ import type { ReactNode } from 'react';
 import type { BlockContent, InlineRun } from '@supersolutions/super-editor-core';
 import type { FeedbackEvent, Interaction } from '@supersolutions/super-editor-ui';
 import { useLabels } from '../render/context.js';
-import { toastFromApplyResult, useToasts } from '../panels/Toasts.js';
-import type { ToastInput } from '../panels/Toasts.js';
+import { useToasts } from '../panels/Toasts.js';
+import { feedbackToToast } from '@supersolutions/super-editor-ui';
 import { useDocumentRevision, useInteraction, useInteractionState, useInteractionLabels } from './context.js';
 
 /** English names of the block kinds, run through `messages` when spoken. */
@@ -37,22 +37,7 @@ export function ConflictNotice({ interaction: explicit }: { interaction?: Intera
   </div>;
 }
 
-/**
- * Turns an interaction feedback event into a toast for the toast system of the rendering layer (`ToastProvider`).
- * A refused edit goes through `toastFromApplyResult`, so conflicts and errors read the same everywhere.
- */
-export function feedbackToToast(event: FeedbackEvent, labels?: Parameters<typeof toastFromApplyResult>[1], options: { onReload?: (() => void) | undefined } = {}): ToastInput {
-  if (event.result) {
-    const toast = toastFromApplyResult(event.result, labels, options);
-    if (toast) return event.kind === 'conflict' || toast.tone === 'conflict' ? { ...toast, message: event.message } : toast;
-  }
-  return {
-    tone: event.kind === 'conflict' ? 'conflict' : event.kind,
-    message: event.message,
-    ...(event.kind === 'conflict' ? { key: 'conflict' } : {}),
-    ...(event.action ? { action: { label: event.action.label, onClick: event.action.run } } : {}),
-  };
-}
+export { feedbackToToast };
 /** Forwards every feedback event of the interaction to the nearest `ToastProvider` (success with Undo, refused edits, conflicts). */
 export function FeedbackToasts({ interaction: explicit, onReload }: { interaction?: Interaction; onReload?: () => void }): ReactNode {
   const interaction = useInteraction(explicit), toasts = useToasts(), labels = useLabels();

@@ -48,7 +48,11 @@ export function ProposalReview({ document, proposal, editor, onAccept, onReject,
   const tx = review.transaction;
   const accept = (): void => {
     if (review.status !== 'ready' || !tx) return;
-    if (editor) onResult?.(editor.apply(tx));
+    if (editor) {
+      // Apply first: `onResult?.(apply())` would not apply at all without an `onResult`.
+      const result = editor.apply(tx);
+      onResult?.(result);
+    }
     onAccept?.(tx);
   };
   const counts = review.citations;

@@ -48,6 +48,8 @@ for (const name of packageOrder) {
   await mkdir(destination, { recursive: true });
   await cp(resolve(root, 'dist', packageDirs[name], 'src'), destination, { recursive: true });
   await cp(resolve(root, licenseFile(name)), resolve(directory, 'LICENSE'));
+  // Svelte components are published as source, with their hand-written types; the app's Svelte compiler builds them.
+  if (name === 'svelte') for (const file of await readdir(resolve(directory, 'src'))) if (/\.svelte(?:\.d\.ts)?$/.test(file)) await cp(resolve(directory, 'src', file), resolve(destination, file));
   if (name === 'react-native') {
     await checkNativeModules(resolve(directory, 'src'));
     await checkNativeModules(destination);

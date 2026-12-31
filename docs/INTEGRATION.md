@@ -59,27 +59,29 @@ Shows who proposed the change and against which revision, what it would add, cha
 
 `createEditorChatPlugin({ onChange, debounceMs, actor, messages, labels })`: `debounceMs` delays `onChange` (a pending call is flushed when the card is removed); a host that saves `onChange` and feeds the saved document back into the card spec does not lose the caret (the echo is recognized by id and revision; a newer revision remounts); the actor id, the plugin's own texts and the editor's labels are configurable; `locale` from the chat context reaches the renderer. A `service` reference stays read-only (the protocol rejects `mode: "edit"` with a service).
 
-## Web component and other frameworks
+## Vue, Svelte and Solid
 
-`defineSuperEditor()` registers `<super-editor>`. Attributes: `mode="view|edit"`, `readonly`, `theme`, `density`, `locale`, `time-zone`, `actor`, `src` (a URL whose JSON body is the document), `credentials`. Property `labels`; methods `load(document)` and `reload()`; events `change`, `error`, `load`.
+`@supersolutions/super-editor-vue`, `-svelte` and `-solid` give the interactive `ReportEditor`, `ReportView` and the panels as components of each framework, without React. Each README has the usage; working files are in [examples/](../examples/README.md).
 
-> **`mode="edit"` is the basic editor, not the interactive one.** `ReportEditor` (React) is the full editor: the `/` menu, block selection and menu, drag and keyboard moves, rich paste, inline formatting, undo toasts, and the axe, keyboard and input-method tests in [ACCESSIBILITY.md](ACCESSIBILITY.md). The element's edit mode mounts the classic editor from `-ui` (`mountEditor`): a toolbar, an "Edit" button on each text block and a plain-text textarea with Save and Discard. It is a working way to change text, nothing more, and none of the accessibility checks cover it. There is no vanilla-DOM version of the interactive editor yet (the interaction store in `-ui` is already independent of React, so one is possible; it is not done). Use `mode="view"` (fully rendered) for display, or `ReportEditor` when people write.
->
-> The element tells you: it sets `data-editor="basic"` while in edit mode (style or test on it) and removes it in view mode, and it logs one `console.warn` per page the first time it mounts the basic editor. `defineSuperEditor({ warn: false })` silences the message; the attribute stays.
+For any other framework (or none), the same pieces are functions in `-ui`: `mountReportEditor(element, editor, options)`, `mountReportView(element, document, options)`, `mountOutline`, `mountFindReplace`, `mountStatusBar`, `mountRevisionHistory`, `mountProposalReview`, `mountDocumentHeader`, `mountToasts` and more, each returning `update` and `destroy`. `reportEditorComponent`, `outlineComponent` and the other `…Component` adapters take all props at once and apply only what changed, which is what a framework wrapper needs.
+
+## Web component
+
+`defineSuperEditor()` registers `<super-editor>`. Attributes: `mode="view|edit"`, `editor="basic"`, `readonly`, `theme`, `density`, `locale`, `time-zone`, `actor`, `src` (a URL whose JSON body is the document), `credentials`. Properties `labels`, `cardMounts`, `options` (any other editor option), `interactive` (the mounted editor's handle); methods `load(document)` and `reload()`; events `change`, `error`, `load`.
+
+`mode="edit"` is the interactive editor. `editor="basic"` mounts the classic one (an "Edit" button per text block and a plain-text textarea). `data-editor` says which is in use.
 
 ```html
-<!-- Vue / Svelte / Angular / plain HTML: it is a custom element -->
+<!-- Angular or plain HTML: it is a custom element -->
 <super-editor mode="edit" theme="host" locale="de-DE" src="/api/reports/7/document"></super-editor>
 ```
 
 ```ts
 const element = document.querySelector('super-editor')!;
-element.addEventListener('change', (event) => save((event as CustomEvent).detail.document));
+element.addEventListener('change', (event) => { if (event.target === element) save(event.detail.document); });
 ```
 
-In Vue, add `isCustomElement: (tag) => tag === 'super-editor'` to the compiler options; in Angular add `CUSTOM_ELEMENTS_SCHEMA`; in Svelte no setup is needed. Set rich properties (`labels`) on the element instance, not as attributes. Working components for [Vue 3](../examples/vue/ReportEditor.vue) and [Svelte 5](../examples/svelte/ReportEditor.svelte) are in `examples/` (not compiled by this repository's tests; a test checks that they name only attributes, methods and events the element has).
-
-The toolbar's `<select>` elements fire native `change` events that bubble through the element, so a `change` listener also sees events that are not the element's: handle only those whose `event.target` is the element itself (they carry `detail.document`). The examples do.
+In Angular add `CUSTOM_ELEMENTS_SCHEMA`. Set rich properties (`labels`, `options`) on the element instance, not as attributes. The toolbar's `<select>` elements fire native `change` events that bubble through the element, so handle only those whose `event.target` is the element itself.
 
 ## Performance
 

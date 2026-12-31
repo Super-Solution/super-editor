@@ -27,6 +27,15 @@
       "@supersolutions/super-editor-react": [
         "./packages/bindings/react/src/index.tsx"
       ],
+      "@supersolutions/super-editor-vue": [
+        "./packages/bindings/vue/src/index.ts"
+      ],
+      "@supersolutions/super-editor-svelte": [
+        "./packages/bindings/svelte/src/index.ts"
+      ],
+      "@supersolutions/super-editor-solid": [
+        "./packages/bindings/solid/src/index.ts"
+      ],
       "@supersolutions/super-editor-element": [
         "./packages/bindings/element/src/index.ts"
       ],
