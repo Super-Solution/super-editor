@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -b && node scripts/package-build.mjs",
     "test": "tsx --conditions=development --test tests/*.test.ts tests/*.test.tsx tests/*.test.mjs",
-    "check": "npm run build && npm test",
+    "check": "npm run build && node scripts/check-readme-imports.mjs && npm test",
     "bench": "tsx --conditions=development benchmarks/apply.ts",
     "test:e2e": "tsx --conditions=development --test e2e/*.e2e.ts",
     "dev": "vite --host 127.0.0.1",
