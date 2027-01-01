@@ -185,7 +185,7 @@ export function ReportView(props: ReportViewProps): ReactNode {
       {props.showHeader === false ? <h1 className="se-sr" id={titleId}>{report.title || labels.document.untitled}</h1>
         : props.header ?? <header className="se-header">
           <h1 id={titleId}>{report.title || labels.document.untitled}</h1>
-          <p className="super-editor-metadata">{template(labels.document.revision, { revision: report.revision })} · <time dateTime={report.updatedAt} {...(props.locale || props.timeZone ? { title: report.updatedAt } : {})}>{labels.document.updated}: {formatInstant(report.updatedAt, props.locale, props.timeZone)}</time></p>
+          <p className="super-editor-metadata">{template(labels.document.revision, { revision: report.revision })} · <time suppressHydrationWarning dateTime={report.updatedAt} {...(props.locale || props.timeZone ? { title: report.updatedAt } : {})}>{labels.document.updated}: {formatInstant(report.updatedAt, props.locale, props.timeZone)}</time></p>
         </header>}
       {props.loading ? <DocumentSkeleton /> : <>
         {top.length === 0 && props.emptyState !== false ? props.emptyState ?? <p className="se-empty-note">{labels.document.empty}</p> : null}
