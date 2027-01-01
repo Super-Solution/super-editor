@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 SUPER SOLUTION LABS INC
 // Every name a README, llms.txt or skill imports from one of this repository's
 // packages must exist in that package's built types. Run after the build.
 import { execFileSync } from "node:child_process";
