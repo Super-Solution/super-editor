@@ -94,7 +94,7 @@ writeFileSync(resolve(output, 'empty.npmrc'), '');
 const dependencies = Object.fromEntries(results.map(item => [item.name, `file:../${item.filename}`]));
 const nativeDev = packages.find(item => item.name === 'react-native').pkg.devDependencies;
 Object.assign(dependencies, {
-  '@supersolutions/super-protocol': '0.6.0',
+  '@supersolutions/super-protocol': '0.8.0',
   react: nativeDev.react, 'react-dom': nativeDev.react, 'react-native': nativeDev['react-native'],
   '@types/react': '19.2.2', '@types/react-dom': '19.2.2',
 });
