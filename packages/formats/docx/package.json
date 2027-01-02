@@ -4,6 +4,9 @@
   "description": "Exports Super Editor documents as Word (.docx) files, in the browser and Node",
   "license": "GPL-3.0-or-later",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "sideEffects": false,
   "repository": {
     "type": "git",

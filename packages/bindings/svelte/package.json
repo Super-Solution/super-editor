@@ -4,6 +4,9 @@
   "description": "Svelte 5 components for Super Editor: the interactive editor, the view and the panels, without React",
   "license": "GPL-3.0-or-later",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "sideEffects": false,
   "repository": {
     "type": "git",

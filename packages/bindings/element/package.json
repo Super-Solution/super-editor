@@ -4,6 +4,9 @@
   "description": "The <super-editor> web component: view or edit a research document in any framework",
   "license": "GPL-3.0-or-later",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "sideEffects": false,
   "repository": {
     "type": "git",

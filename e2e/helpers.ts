@@ -41,8 +41,12 @@ export async function serveDirectory(out: string): Promise<Demo> {
     const path = normalize(decodeURIComponent((request.url ?? '/').split('?')[0]!)).replace(/^(\.\.[/\\])+/, '');
     let file = join(out, path);
     try { if (statSync(file).isDirectory()) file = join(file, 'index.html'); } catch { file = join(out, 'index.html'); }
-    try { response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }); response.end(readFileSync(file)); }
-    catch { response.writeHead(404); response.end(); }
+    // Read before answering, so that a missing file cannot crash the server. Where the folder has no index.html, the
+    // browser's own favicon request must not count as a console error of the page.
+    let body: Buffer;
+    try { body = readFileSync(file); } catch { response.writeHead(path.endsWith('favicon.ico') ? 204 : 404); response.end(); return; }
+    response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
+    response.end(body);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();

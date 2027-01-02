@@ -1,0 +1,52 @@
+# Super Editor
+
+> A versioned document editor for people and agents. Every change is a guarded, atomic operation on stable block
+> ids. Packages are `@supersolutions/super-editor-<name>`. GPL-3.0-or-later (servers AGPL); commercial licence
+> available.
+
+## Edit a document from code
+
+```sh
+npm install @supersolutions/super-editor-core
+```
+
+```ts
+import { createDocument, createEditor, serializeDocument } from "@supersolutions/super-editor-core";
+
+const editor = createEditor(createDocument({ id: "report-1", title: "Macro weekly" }));
+const result = editor.apply({
+  id: "proposal-1",
+  actor: { id: "research-agent", kind: "agent" },
+  baseRevision: 0,
+  operations: [
+    {
+      type: "insertBlock",
+      block: {
+        id: "summary",
+        parentId: null,
+        citationIds: [],
+        content: { type: "paragraph", runs: [{ text: "Draft thesis for human review." }] },
+      },
+    },
+  ],
+});
+if (result.ok) console.log(serializeDocument(result.document));
+else console.log(result.issues);
+```
+
+## Drive a file as an agent
+
+- MCP: `npx -y -p @supersolutions/super-editor-mcp super-editor-mcp ./report.json --create --id report --template equity`
+- CLI (`@supersolutions/super-editor-cli`): `super-editor outline | find | insert | update-text | replace | move |
+  delete | chart | cite | export | import | stats`, each with `--json`. Exit code 3: conflict. 4: not found.
+- HTTP: `createHttpHandler(service)` from `@supersolutions/super-editor-api`; `GET /openapi.json` describes it.
+
+## When an edit is refused
+
+The result has `ok: false`, `issues` (each with a hint) and the current revision. Nothing was written. Read the
+block again and send a new proposal; do not resend the old revision.
+
+## More
+
+- `docs/AGENT-GUIDE.md`, `docs/API.md`, `docs/INTEGRATION.md`
+- `schemas/document-v1.schema.json`, `schemas/transaction-v1.schema.json`

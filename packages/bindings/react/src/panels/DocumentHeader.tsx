@@ -73,7 +73,7 @@ export function DocumentHeader({ document, editor, actor = defaultActor, onTitle
         : <h1 className="se-doc-title">{document.title || labels.header.titlePlaceholder}</h1>}
       <p className="se-doc-meta">
         <span>{template(labels.header.revision, { revision: document.revision })}</span>
-        <span><time dateTime={document.updatedAt} title={absoluteTime(document.updatedAt, locale)}>{template(labels.header.updated, { time: relativeTime(document.updatedAt, now, labels.save.justNow, locale) })}</time></span>
+        <span><time suppressHydrationWarning dateTime={document.updatedAt} title={absoluteTime(document.updatedAt, locale)}>{template(labels.header.updated, { time: relativeTime(document.updatedAt, now, labels.save.justNow, locale) })}</time></span>
         <span>{plural(words, labels.status.word, labels.status.words)}</span>
         {meta}
       </p>
