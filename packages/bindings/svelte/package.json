@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-editor-svelte",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Svelte 5 components for Super Editor: the interactive editor, the view and the panels, without React",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -38,8 +38,8 @@
     "tag": "latest"
   },
   "dependencies": {
-    "@supersolutions/super-editor-core": "0.16.0",
-    "@supersolutions/super-editor-ui": "0.16.0"
+    "@supersolutions/super-editor-core": "0.17.0",
+    "@supersolutions/super-editor-ui": "0.17.0"
   },
   "peerDependencies": {
     "svelte": "^5.0.0"

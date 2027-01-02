@@ -2,6 +2,18 @@
 
 All notable changes to the fourteen `@supersolutions/super-editor-*` packages (released together, same version). The document format stays `schemaVersion: 1`.
 
+## 0.17.0
+
+### Changed
+
+- The chat plugin pins `@supersolutions/super-protocol` 0.8.0.
+- Install lines, a first snippet and `llms.txt` in the packages' docs.
+
+### Fixed
+
+- The React "updated" time no longer breaks server-side hydration.
+- Every published manifest declares the Node version it needs.
+
 ## 0.16.0
 
 ### Added
